@@ -31,3 +31,39 @@ abstract final class Responsive {
     return availableWidth >= twoColumnListBreakpoint ? 2 : 1;
   }
 }
+
+/// 推荐横幅、视频列表和加载骨架共用同一条内容边线。
+class HomeGridLayout {
+  HomeGridLayout(double width, this.textScaler)
+      : columns = Responsive.homeGridColumns(width),
+        inset = ((width - 1440) / 2)
+            .clamp(width >= 600 ? 24.0 : 16.0, double.infinity),
+        spacing = width >= 600 ? 22 : 14,
+        availableWidth = width;
+
+  final double availableWidth;
+  final TextScaler textScaler;
+  final int columns;
+  final double inset;
+  final double spacing;
+
+  static const double coverRatio = 16 / 9;
+  static const double titleSize = 14;
+  static const double titleHeight = 1.4;
+  static const double bylineSize = 12;
+
+  SliverGridDelegateWithFixedCrossAxisCount get delegate {
+    final width =
+        (availableWidth - 2 * inset - (columns - 1) * spacing) / columns;
+    // 两行标题、单行作者信息及间距单独计高，避免宽屏留白和小屏溢出。
+    final captionHeight = textScaler.scale(titleSize) * titleHeight * 2 +
+        textScaler.scale(bylineSize) * 1.5 +
+        18;
+    return SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: columns,
+      crossAxisSpacing: spacing,
+      mainAxisSpacing: spacing + 9,
+      mainAxisExtent: width / coverRatio + captionHeight.ceil(),
+    );
+  }
+}

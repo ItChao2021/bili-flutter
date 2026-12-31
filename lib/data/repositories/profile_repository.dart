@@ -20,7 +20,7 @@ class ProfileRepository {
   final MockDataSource _mockDataSource;
   final LocalStorage _storage;
 
-  /// 拉取个人中心统计数据、顶部通知 Banner、职场进阶课程与增值服务配置。
+  /// 拉取账号资料与个人统计数据。
   Future<ProfileModel> fetchProfile() async {
     if (AppConfig.useMockOnly) {
       return _mockDataSource.getProfile(userName: _storage.userName);

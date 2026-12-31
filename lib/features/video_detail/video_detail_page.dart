@@ -10,10 +10,12 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/responsive.dart';
 import '../../core/widgets/app_network_image.dart';
+import '../../core/widgets/section_heading.dart';
 import '../../core/widgets/state_views.dart';
 import '../../core/widgets/video_card.dart';
 import '../../data/models/video_model.dart';
 import '../../data/repositories/video_repository.dart';
+import '../auth/auth_controller.dart';
 import '../favorite/favorite_controller.dart';
 import '../profile/profile_controller.dart';
 import 'video_detail_controller.dart';
@@ -55,6 +57,8 @@ class _VideoDetailView extends StatefulWidget {
 
 class _VideoDetailViewState extends State<_VideoDetailView> {
   bool _expandDesc = false;
+  bool _acting = false;
+  final _playerKey = GlobalKey();
 
   void _navigateBack() {
     if (context.canPop()) {
@@ -64,50 +68,59 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
     }
   }
 
-  /// 处理点赞/取消点赞，未登录时拦截并跳转登录页，成功后同步个人中心计数。
-  Future<void> _onToggleLike() async {
+  // 登录前的意图始终是添加。登录后先读取账号状态，避免反向取消已有记录。
+  Future<void> _interact({required bool favorite}) async {
     final controller = context.read<VideoDetailController>();
+    if (_acting || controller.isLoading) return;
+    final label = favorite ? '收藏' : '点赞';
+    setState(() => _acting = true);
     try {
-      final liked = await controller.toggleLike();
+      if (!context.read<AuthController>().isLoggedIn) {
+        _showToast('登录后将继续$label');
+        await context.push('/login');
+        if (!mounted || !context.read<AuthController>().isLoggedIn) return;
+        await controller.load();
+        if (!mounted) return;
+        if (controller.errorMessage != null) {
+          _showToast(controller.errorMessage!);
+          return;
+        }
+        if (favorite ? controller.isFavorite : controller.isLike) {
+          _showToast('已$label');
+          return;
+        }
+      }
+      if (controller.detail == null) {
+        _showToast('视频信息加载失败，请刷新后重试');
+        return;
+      }
+      final active = favorite
+          ? await controller.toggleFavorite()
+          : await controller.toggleLike();
       if (!mounted) return;
-      _showToast(liked ? '点赞成功' : '已取消点赞');
+      _showToast(active ? '已$label' : '已取消$label');
+      if (favorite) unawaited(context.read<FavoriteController>().refresh());
       unawaited(context.read<ProfileController>().refresh());
     } on NeedLoginException catch (e) {
       if (!mounted) return;
       _showToast(e.message);
       await context.push('/login');
+      if (mounted) await controller.load();
     } on ApiException catch (e) {
-      if (!mounted) return;
-      _showToast(e.message);
+      if (mounted) _showToast(e.message);
+    } finally {
+      if (mounted) setState(() => _acting = false);
     }
   }
 
-  /// 处理收藏/取消收藏，未登录时拦截并跳转登录页，成功后同步收藏页与个人中心。
-  Future<void> _onToggleFavorite() async {
-    final controller = context.read<VideoDetailController>();
+  Future<void> _copyVideo(VideoModel video) async {
     try {
-      final favorited = await controller.toggleFavorite();
-      if (!mounted) return;
-      _showToast(favorited ? '已添加到收藏列表' : '已取消收藏');
-      unawaited(context.read<FavoriteController>().refresh());
-      unawaited(context.read<ProfileController>().refresh());
-    } on NeedLoginException catch (e) {
-      if (!mounted) return;
-      _showToast(e.message);
-      await context.push('/login');
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      _showToast(e.message);
+      await Clipboard.setData(
+          ClipboardData(text: '${video.title} (${video.vid})'));
+      if (mounted) _showToast('已复制标题和视频编号');
+    } catch (_) {
+      if (mounted) _showToast('复制失败，请检查剪贴板权限');
     }
-  }
-
-  /// 调用系统剪贴板复制视频标题与 VID 作为本地分享能力。
-  Future<void> _onShare(VideoModel video) async {
-    await Clipboard.setData(
-      ClipboardData(text: '${video.title} (${video.vid})'),
-    );
-    if (!mounted) return;
-    _showToast('已复制视频信息到剪贴板');
   }
 
   void _showToast(String message) {
@@ -128,6 +141,8 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
     final isSplit = Responsive.isDetailSplit(context);
 
     final player = BiliVideoPlayer(
+      key: _playerKey,
+      showBack: !isSplit,
       videoUrl: video?.url ?? '',
       coverUrl: video?.cover ?? '',
       vid: controller.vid,
@@ -138,6 +153,7 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
 
     if (isSplit) {
       return Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
         appBar: AppBar(
           centerTitle: false,
           leading: IconButton(
@@ -145,24 +161,35 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
             onPressed: _navigateBack,
           ),
-          title: Text(
-            video?.title ?? controller.vid,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          actions: <Widget>[
-            if (video != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Center(
-                  child: Text(
-                    '分区：${video.tname}',
-                    style: TextStyle(fontSize: 12, color: subtle),
-                  ),
+          titleTextStyle: Theme.of(context)
+              .textTheme
+              .titleLarge
+              ?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+          actions: [
+            IconButton(
+              tooltip: '播放快捷键',
+              icon: const Icon(Icons.keyboard_outlined),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('播放快捷键'),
+                  content: const Text(
+                      '空格　播放或暂停\n← / →　后退或前进 10 秒\nF　切换全屏\nEsc　退出全屏',
+                      style: TextStyle(height: 2)),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('知道了'))
+                  ],
                 ),
               ),
+            ),
+            const SizedBox(width: 12),
           ],
+          title: const SectionHeading(
+            '视频详情',
+            icon: Icons.play_circle_fill_rounded,
+          ),
         ),
         body: _buildDesktopSplitBody(
           context,
@@ -176,48 +203,24 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
     }
 
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Column(
         children: <Widget>[
-          player,
-          Container(
-            color: Theme.of(context).colorScheme.surface,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                const Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      '视频简介',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    SizedBox(
-                      width: 24,
-                      height: 2.5,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.all(Radius.circular(2)),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (video != null)
-                  Text(
-                    '分区：${video.tname}',
-                    style: TextStyle(fontSize: 12, color: subtle),
+          ColoredBox(
+            color: Colors.black,
+            child: SizedBox(
+              width: double.infinity,
+              child: Align(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.62,
                   ),
-              ],
+                  child: player,
+                ),
+              ),
             ),
           ),
-          const Divider(height: 1),
           Expanded(
             child: _buildMobileBody(context, controller, video, muted, subtle),
           ),
@@ -281,13 +284,20 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
                   ),
                 ),
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: 26),
               SizedBox(
                 width: 360,
                 child: ListView(
                   children: <Widget>[
-                    _buildOwnerCard(context, video, muted),
-                    const SizedBox(height: 14),
+                    Material(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: _buildOwnerCard(context, video, muted),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
                     if (controller.relatedVideos.isNotEmpty) ...<Widget>[
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -297,7 +307,7 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
                             child: Text(
                               '相关推荐',
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -313,7 +323,7 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
                       ),
                       ...controller.relatedVideos.map(
                         (related) => Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.only(bottom: 18),
                           child: VideoListCard(
                             video: related,
                             onTap: () => context.pushReplacement(
@@ -366,23 +376,25 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
       onRefresh: controller.load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
           _buildOwnerCard(context, video, muted),
-          const SizedBox(height: 10),
-          _buildInfoAndActionCard(context, controller, video, muted, subtle),
           const SizedBox(height: 16),
+          _buildInfoAndActionCard(context, controller, video, muted, subtle),
+          const SizedBox(height: 8),
+          Divider(height: 1, color: Theme.of(context).dividerColor),
+          const SizedBox(height: 18),
           if (controller.relatedVideos.isNotEmpty) ...<Widget>[
             const Padding(
               padding: EdgeInsets.only(left: 2, bottom: 8),
               child: Text(
                 '相关推荐',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
               ),
             ),
             ...controller.relatedVideos.map(
               (related) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 18),
                 child: VideoListCard(
                   video: related,
                   onTap: () => context.pushReplacement(
@@ -399,51 +411,57 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
   }
 
   Widget _buildOwnerCard(BuildContext context, VideoModel video, Color muted) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: <Widget>[
-            AppAvatar(
-              url: video.owner.face,
-              fallbackText: video.owner.name.isNotEmpty
-                  ? video.owner.name.substring(0, 1)
-                  : 'U',
-              radius: 20,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    video.owner.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${Formatters.count(video.owner.fans)} 粉丝',
-                    style: TextStyle(fontSize: 12, color: muted),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Theme.of(context).inputDecorationTheme.fillColor,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text('UP主', style: TextStyle(fontSize: 12, color: muted)),
-            ),
-          ],
+    return Row(
+      children: <Widget>[
+        AppAvatar(
+          url: video.owner.face,
+          fallbackText: video.owner.name.isNotEmpty
+              ? video.owner.name.characters.first
+              : 'U',
+          radius: 22,
         ),
-      ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                video.owner.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${Formatters.count(video.owner.fans)} 粉丝',
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+            ],
+          ),
+        ),
+        if (video.tname.isNotEmpty)
+          Container(
+            constraints: const BoxConstraints(maxWidth: 102),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: context.accentSurface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              video.tname,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: context.accent,
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -455,108 +473,108 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
     Color subtle, {
     bool alwaysShowDesc = false,
   }) {
+    final authenticated = context.watch<AuthController>().isLoggedIn;
+    final liked = authenticated && controller.isLike;
+    final saved = authenticated && controller.isFavorite;
     final showDesc = alwaysShowDesc || _expandDesc;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            InkWell(
-              onTap: alwaysShowDesc
-                  ? null
-                  : () => setState(() => _expandDesc = !_expandDesc),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      video.title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        height: 1.35,
-                      ),
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        InkWell(
+          onTap: alwaysShowDesc || video.desc.isEmpty
+              ? null
+              : () => setState(() => _expandDesc = !_expandDesc),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  video.title,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    height: 1.42,
                   ),
-                  if (!alwaysShowDesc) ...<Widget>[
-                    const SizedBox(width: 8),
-                    Icon(
-                      _expandDesc
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      color: muted,
-                    ),
-                  ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 14,
-              runSpacing: 4,
-              children: <Widget>[
-                Text(
-                  '播放 ${Formatters.count(video.view)}',
-                  style: TextStyle(fontSize: 12, color: muted),
-                ),
-                Text(
-                  '评论 ${Formatters.count(video.reply)}',
-                  style: TextStyle(fontSize: 12, color: muted),
-                ),
-                Text(
-                  Formatters.date(video.pubdate),
-                  style: TextStyle(fontSize: 12, color: muted),
+              if (!alwaysShowDesc && video.desc.isNotEmpty) ...<Widget>[
+                const SizedBox(width: 8),
+                Icon(
+                  _expandDesc
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  color: muted,
                 ),
               ],
-            ),
-            if (showDesc && video.desc.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 10),
-              const Divider(height: 1),
-              const SizedBox(height: 10),
-              Text(
-                video.desc,
-                style: TextStyle(fontSize: 13, color: muted, height: 1.5),
-              ),
             ],
-            const SizedBox(height: 12),
-            const Divider(height: 1),
-            const SizedBox(height: 10),
-            Row(
-              children: <Widget>[
-                _ActionItem(
-                  icon: controller.isLike
-                      ? Icons.thumb_up_rounded
-                      : Icons.thumb_up_outlined,
-                  label: Formatters.count(video.like),
-                  active: controller.isLike,
-                  onTap: _onToggleLike,
-                ),
-                _ActionItem(
-                  icon: controller.isFavorite
-                      ? Icons.star_rounded
-                      : Icons.star_border_rounded,
-                  label: Formatters.count(video.favorite),
-                  active: controller.isFavorite,
-                  onTap: _onToggleFavorite,
-                ),
-                _ActionItem(
-                  icon: Icons.monetization_on_outlined,
-                  label: Formatters.count(video.coin),
-                  active: false,
-                  mutedColor: subtle,
-                ),
-                _ActionItem(
-                  icon: Icons.share_outlined,
-                  label: Formatters.count(video.share),
-                  active: false,
-                  onTap: () => _onShare(video),
-                ),
-              ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 14,
+          runSpacing: 4,
+          children: <Widget>[
+            Text(
+              '播放 ${Formatters.count(video.view)}',
+              style: TextStyle(fontSize: 12, color: muted),
+            ),
+            Text(
+              '评论 ${Formatters.count(video.reply)}',
+              style: TextStyle(fontSize: 12, color: muted),
+            ),
+            Text('投币 ${Formatters.count(video.coin)}',
+                style: TextStyle(fontSize: 12, color: subtle)),
+            Text('分享 ${Formatters.count(video.share)}',
+                style: TextStyle(fontSize: 12, color: subtle)),
+            Text(
+              Formatters.date(video.pubdate),
+              style: TextStyle(fontSize: 12, color: muted),
             ),
           ],
         ),
-      ),
+        if (showDesc && video.desc.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          Divider(height: 1, color: Theme.of(context).dividerColor),
+          const SizedBox(height: 10),
+          Text(
+            video.desc,
+            style: TextStyle(fontSize: 14, color: muted, height: 1.65),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Divider(height: 1, color: Theme.of(context).dividerColor),
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            _ActionItem(
+              icon: liked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
+              hint: liked ? '取消点赞' : '点赞',
+              label: '${liked ? "已赞" : "点赞"} ${Formatters.count(video.like)}',
+              active: liked,
+              onTap: _acting || controller.isLoading
+                  ? null
+                  : () => _interact(favorite: false),
+            ),
+            _ActionItem(
+              icon: saved ? Icons.star_rounded : Icons.star_border_rounded,
+              hint: saved ? '取消收藏' : '收藏',
+              label:
+                  '${saved ? "已收藏" : "收藏"} ${Formatters.count(video.favorite)}',
+              active: saved,
+              onTap: _acting || controller.isLoading
+                  ? null
+                  : () => _interact(favorite: true),
+            ),
+            _ActionItem(
+              icon: Icons.copy_rounded,
+              hint: '复制标题和视频编号',
+              label: '复制信息',
+              active: false,
+              onTap: () => _copyVideo(video),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -565,50 +583,66 @@ class _ActionItem extends StatelessWidget {
   const _ActionItem({
     required this.icon,
     required this.label,
+    required this.hint,
     required this.active,
     this.onTap,
-    this.mutedColor,
   });
 
   final IconData icon;
   final String label;
+  final String hint;
   final bool active;
   final VoidCallback? onTap;
-  final Color? mutedColor;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final defaultColor = mutedColor ??
-        (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary);
-    final color = active ? AppColors.primary : defaultColor;
-    final activeBg =
-        isDark ? AppColors.primarySoftDark : AppColors.primarySoftLight;
-
+    final color = active ? context.accent : context.mutedText;
     return Expanded(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Material(
-          color: active ? activeBg : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                children: <Widget>[
-                  Icon(icon, size: 22, color: color),
-                  const SizedBox(height: 4),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: color,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ],
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Tooltip(
+          message: hint,
+          child: Material(
+            color: active
+                ? context.accentSurface
+                : Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final wide = box.maxWidth >= 146;
+                    return Flex(
+                      direction: wide ? Axis.horizontal : Axis.vertical,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 22, color: color),
+                        SizedBox(width: wide ? 8 : 0, height: wide ? 0 : 4),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: box.maxWidth - (wide ? 30 : 0),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: wide ? 14 : 12,
+                                color: color,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),

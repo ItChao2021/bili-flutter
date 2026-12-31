@@ -1,152 +1,162 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
-
-/// B 站风格探头小电视自定义绘制头部组件：
-/// 当 [protectPassword] 为 `true`（密码框聚焦）时抬起双爪捂住眼睛保护密码。
+/// 戴耳机的小电视。密码框获得焦点时双手抬起，失焦后放下。
 class BiliMascotHeader extends StatelessWidget {
-  const BiliMascotHeader({
-    super.key,
-    required this.protectPassword,
-  });
-
+  const BiliMascotHeader({super.key, required this.protectPassword});
   final bool protectPassword;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 196,
-      height: 98,
-      child: CustomPaint(
-        painter: _BiliMascotPainter(protectPassword: protectPassword),
+    return ExcludeSemantics(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: protectPassword ? 1 : 0),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        builder: (_, progress, __) => CustomPaint(
+          size: const Size(260, 204),
+          painter: _BiliMascotPainter(progress),
+        ),
       ),
     );
   }
 }
 
 class _BiliMascotPainter extends CustomPainter {
-  const _BiliMascotPainter({required this.protectPassword});
-
-  final bool protectPassword;
+  const _BiliMascotPainter(this.progress);
+  final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final sx = size.width / 200;
-    final sy = size.height / 100;
-    canvas.scale(sx, sy);
-
-    final antennaPaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawLine(const Offset(74, 24), const Offset(58, 8), antennaPaint);
-    canvas.drawLine(const Offset(126, 24), const Offset(142, 8), antennaPaint);
-
-    final tipPaint = Paint()..color = const Color(0xFFFFF0F4);
-    canvas.drawCircle(const Offset(57, 7), 3, tipPaint);
-    canvas.drawCircle(const Offset(143, 7), 3, tipPaint);
-
-    // TV body
-    final bodyRect = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(44, 22, 112, 72),
-      const Radius.circular(22),
-    );
-    canvas.drawRRect(bodyRect, Paint()..color = Colors.white);
-    canvas.drawRRect(
-      bodyRect,
-      Paint()
-        ..color = const Color(0xFFFFE4EC)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5,
-    );
-
-    // Inner screen
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(54, 32, 92, 52),
-        const Radius.circular(14),
-      ),
-      Paint()..color = const Color(0xFFFFF5F8),
-    );
-
-    // Blush
-    final blushPaint = Paint()..color = AppColors.primary.withOpacity(0.26);
-    canvas.drawOval(const Rect.fromLTWH(60, 61.5, 12, 7), blushPaint);
-    canvas.drawOval(const Rect.fromLTWH(128, 61.5, 12, 7), blushPaint);
-
-    final pinkStroke = Paint()
-      ..color = AppColors.primary
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    if (protectPassword) {
-      // Raised paws covering eyes
-      final pawFill = Paint()..color = AppColors.primary;
-      final pawStroke = Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2;
-
-      final leftPaw = RRect.fromRectAndRadius(
-        const Rect.fromLTWH(52, 42, 38, 30),
-        const Radius.circular(14),
+    canvas.save();
+    canvas.scale(size.width / 260, size.height / 204);
+    const pink = Color(0xFFFC5D91);
+    const ruby = Color(0xFFBA3266);
+    const ink = Color(0xFF302944);
+    final paint = Paint()..strokeCap = StrokeCap.round;
+    void line(Offset a, Offset b, double thickness, Color color) {
+      canvas.drawLine(
+        a,
+        b,
+        paint
+          ..color = color
+          ..strokeWidth = thickness,
       );
-      final rightPaw = RRect.fromRectAndRadius(
-        const Rect.fromLTWH(110, 42, 38, 30),
-        const Radius.circular(14),
-      );
-
-      canvas.drawRRect(leftPaw, pawFill);
-      canvas.drawRRect(leftPaw, pawStroke);
-      canvas.drawRRect(rightPaw, pawFill);
-      canvas.drawRRect(rightPaw, pawStroke);
-
-      final dotPaint = Paint()..color = Colors.white.withOpacity(0.8);
-      canvas.drawCircle(const Offset(65, 54), 2.5, dotPaint);
-      canvas.drawCircle(const Offset(75, 52), 2.5, dotPaint);
-      canvas.drawCircle(const Offset(125, 52), 2.5, dotPaint);
-      canvas.drawCircle(const Offset(135, 54), 2.5, dotPaint);
-
-      final mouth = Path()
-        ..moveTo(94, 69)
-        ..quadraticBezierTo(100, 73, 106, 69);
-      canvas.drawPath(mouth, pinkStroke);
-    } else {
-      // Watching eyes
-      final eyePaint = Paint()..color = AppColors.lightTextPrimary;
-      canvas.drawCircle(const Offset(80, 53), 6.5, eyePaint);
-      canvas.drawCircle(const Offset(120, 53), 6.5, eyePaint);
-
-      final glintPaint = Paint()..color = Colors.white;
-      canvas.drawCircle(const Offset(82.5, 50.5), 2.3, glintPaint);
-      canvas.drawCircle(const Offset(122.5, 50.5), 2.3, glintPaint);
-
-      final mouth = Path()
-        ..moveTo(91, 65)
-        ..quadraticBezierTo(95.5, 71, 100, 66)
-        ..quadraticBezierTo(104.5, 71, 109, 65);
-      canvas.drawPath(mouth, pinkStroke);
-
-      // Resting paws on bottom edge
-      final pawFill = Paint()..color = AppColors.primary;
-      final pawStroke = Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2;
-
-      const leftRest = Rect.fromLTWH(50, 84, 28, 14);
-      const rightRest = Rect.fromLTWH(122, 84, 28, 14);
-      canvas.drawOval(leftRest, pawFill);
-      canvas.drawOval(leftRest, pawStroke);
-      canvas.drawOval(rightRest, pawFill);
-      canvas.drawOval(rightRest, pawStroke);
     }
+
+    void tile(Rect rect, double radius, Color color) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, Radius.circular(radius)),
+        paint..color = color,
+      );
+    }
+
+    void dot(double x, double y, double r, Color color) {
+      canvas.drawCircle(Offset(x, y), r, paint..color = color);
+    }
+
+    canvas.drawOval(
+      const Rect.fromLTWH(51, 186, 158, 13),
+      paint..color = const Color(0x29582F81),
+    );
+    canvas.translate(130, 110);
+    canvas.rotate(-.065 * (1 - progress));
+    canvas.translate(-130, -110);
+
+    for (final side in [-1.0, 1.0]) {
+      final tip = Offset(130 + side * 39, 17);
+      final base = Offset(130 + side * 12, 54);
+      line(base, tip, 10, ruby);
+      line(base, tip, 7, pink);
+      dot(tip.dx, tip.dy, 9, pink);
+      dot(tip.dx - 2, tip.dy - 3, 3, Colors.white70);
+    }
+    // 耳罩与头梁
+    const headband = Rect.fromLTWH(27, 31, 206, 176);
+    canvas.drawArc(
+      headband,
+      3.14,
+      3.15,
+      false,
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 16
+        ..color = ruby,
+    );
+    canvas.drawArc(
+      headband.shift(const Offset(0, -4)),
+      3.14,
+      3.15,
+      false,
+      paint
+        ..strokeWidth = 12
+        ..color = pink,
+    );
+    paint.style = PaintingStyle.fill;
+    for (final x in [15.0, 211.0]) {
+      tile(Rect.fromLTWH(x, 90, 34, 67), 15, ruby);
+      tile(Rect.fromLTWH(x, 87, 34, 64), 15, pink);
+      tile(Rect.fromLTWH(x + 6, 96, 5, 26), 3, const Color(0xFFFFADC9));
+    }
+    tile(const Rect.fromLTWH(39, 54, 182, 124), 38, const Color(0xFFC9BAE3));
+    tile(const Rect.fromLTWH(39, 47, 182, 124), 38, Colors.white);
+    tile(const Rect.fromLTWH(53, 61, 154, 95), 28, const Color(0xFFE8E1F5));
+    tile(const Rect.fromLTWH(53, 65, 154, 91), 27, const Color(0xFFFFF4F8));
+
+    for (final side in [-1.0, 1.0]) {
+      final eye = 130 + side * 32;
+      tile(
+        Rect.fromCenter(center: Offset(eye, 105), width: 15, height: 23),
+        8,
+        ink,
+      );
+      dot(eye + 2, 100, 3, Colors.white);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(130 + side * 52, 123),
+          width: 20,
+          height: 10,
+        ),
+        paint..color = const Color(0xFFFFB7CA),
+      );
+    }
+    canvas.drawPath(
+      Path()
+        ..moveTo(119, 120)
+        ..quadraticBezierTo(123, 129, 130, 121)
+        ..quadraticBezierTo(137, 129, 141, 120),
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..color = ink,
+    );
+    paint.style = PaintingStyle.fill;
+
+    for (final side in [-1.0, 1.0]) {
+      canvas.save();
+      canvas.translate(130 + side * (52 - 20 * progress), 166 - 61 * progress);
+      canvas.rotate(side * (.12 - .32 * progress));
+      final paw = Rect.fromCenter(
+        center: Offset.zero,
+        width: 48,
+        height: 33 + 9 * progress,
+      );
+      tile(paw.inflate(3), 18, Colors.white);
+      tile(paw, 16, pink);
+      for (final x in [-9.0, 0.0, 9.0]) {
+        dot(x, x == 0 ? -7 : -4, 2.8, const Color(0xFFFFD5E4));
+      }
+      canvas.drawOval(
+        const Rect.fromLTWH(-7, 0, 14, 10),
+        paint..color = const Color(0xFFFFD5E4),
+      );
+      canvas.restore();
+    }
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _BiliMascotPainter oldDelegate) =>
-      oldDelegate.protectPassword != protectPassword;
+  bool shouldRepaint(_BiliMascotPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Bili Flutter · 戴耳机的小电视</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#93D7FF"/>
+      <stop offset=".5" stop-color="#D9D7FF"/>
+      <stop offset="1" stop-color="#FFC3D5"/>
+    </linearGradient>
+    <clipPath id="bounds"><rect width="128" height="128" rx="30"/></clipPath>
+    <path id="star" d="M0-5Q.6-.7 4 0Q.6.7 0 5Q-.6.7-4 0Q-.6-.7 0-5" fill="white"/>
+    <g id="ear">
+      <rect width="34" height="67" y="90" rx="15" fill="#BA3266"/>
+      <rect width="34" height="64" y="87" rx="15"/>
+      <rect width="5" height="26" x="6" y="96" rx="2.5" fill="#FFADC9"/>
+    </g>
+    <g id="paw">
+      <rect x="-27" y="-19.5" width="54" height="39" rx="18" fill="white"/>
+      <rect x="-24" y="-16.5" width="48" height="33" rx="16"/>
+      <g fill="#FFD5E4">
+        <circle cx="-9" cy="-4" r="2.8"/>
+        <circle cy="-7" r="2.8"/>
+        <circle cx="9" cy="-4" r="2.8"/>
+        <ellipse cy="5" rx="7" ry="5"/>
+      </g>
+    </g>
+  </defs>
+  <g id="tile" clip-path="url(#bounds)">
+    <rect width="128" height="128" fill="url(#sky)"/>
+    <g id="clouds">
+      <path fill="#E9EAFF" d="M0 89Q14 85 22 100Q34 97 41 111Q61 102 76 113Q82 103 95 105Q105 87 128 90V128H0Z"/>
+      <path fill="#FFF6FA" d="M0 109Q13 99 27 112Q44 109 55 125Q67 118 80 124Q85 112 99 112Q112 97 128 106V128H0Z"/>
+      <use xlink:href="#star" x="21" y="30"/>
+      <use xlink:href="#star" x="103" y="22"/>
+      <circle cx="31" cy="19" r="1.5" fill="white"/>
+      <circle cx="114" cy="37" r="1.5" fill="white"/>
+      <ellipse cx="64" cy="112" rx="33" ry="3" fill="#582F81" opacity=".14"/>
+    </g>
+  </g>
+  <!-- 登录页 BiliMascotHeader 在 progress = 0 时的 260 × 204 坐标。 -->
+  <g id="mark" transform="translate(64 64) scale(.48) translate(-130 -96)" fill="#FC5D91">
+    <g transform="rotate(-3.724 130 110)">
+      <g stroke-linecap="round" fill="none">
+        <path d="M118 54L91 17M142 54L169 17" stroke="#BA3266" stroke-width="10"/>
+        <path d="M118 54L91 17M142 54L169 17" stroke="#FC5D91" stroke-width="7"/>
+      </g>
+      <circle cx="91" cy="17" r="9"/>
+      <circle cx="169" cy="17" r="9"/>
+      <circle cx="89" cy="14" r="3" fill="white" opacity=".7"/>
+      <circle cx="167" cy="14" r="3" fill="white" opacity=".7"/>
+      <path d="M27 119A103 88 0 0 1 233 119" fill="none" stroke="#BA3266" stroke-width="16"/>
+      <path d="M27 115A103 88 0 0 1 233 115" fill="none" stroke="#FC5D91" stroke-width="12"/>
+      <use xlink:href="#ear" x="15"/>
+      <use xlink:href="#ear" x="211"/>
+      <rect x="39" y="54" width="182" height="124" rx="38" fill="#C9BAE3"/>
+      <rect x="39" y="47" width="182" height="124" rx="38" fill="white"/>
+      <rect x="53" y="61" width="154" height="95" rx="28" fill="#E8E1F5"/>
+      <rect x="53" y="65" width="154" height="91" rx="27" fill="#FFF4F8"/>
+      <g fill="#302944">
+        <rect x="90.5" y="93.5" width="15" height="23" rx="7.5"/>
+        <rect x="154.5" y="93.5" width="15" height="23" rx="7.5"/>
+      </g>
+      <circle cx="100" cy="100" r="3" fill="white"/>
+      <circle cx="164" cy="100" r="3" fill="white"/>
+      <ellipse cx="78" cy="123" rx="10" ry="5" fill="#FFB7CA"/>
+      <ellipse cx="182" cy="123" rx="10" ry="5" fill="#FFB7CA"/>
+      <path d="M119 120Q123 129 130 121Q137 129 141 120" fill="none" stroke="#302944" stroke-width="4" stroke-linecap="round"/>
+      <use xlink:href="#paw" transform="translate(78 166) rotate(-6.875)"/>
+      <use xlink:href="#paw" transform="translate(182 166) rotate(6.875)"/>
+    </g>
+  </g>
+</svg>

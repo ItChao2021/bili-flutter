@@ -3,11 +3,10 @@ import 'package:flutter/material.dart';
 import '../../data/models/video_model.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
+import '../utils/responsive.dart';
 import 'app_network_image.dart';
 
-/// 首页双列/多列视频卡片：
-/// - 手机端：清晰 16:10 封面 + 播放/评论角标 + 分区与 UP 主；
-/// - 电脑端：支持鼠标悬停封面微缩放、边框高亮与柔和阴影抬升。
+/// 首页视频卡片，封面独立裁切，悬停时放大并突出标题。
 class VideoGridCard extends StatefulWidget {
   const VideoGridCard({
     super.key,
@@ -31,215 +30,186 @@ class _VideoGridCardState extends State<VideoGridCard> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final muted =
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final surface = Theme.of(context).colorScheme.surface;
-    final baseBorder = Theme.of(context).dividerColor;
-
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: _hovered ? AppColors.primary.withOpacity(0.55) : baseBorder,
-          ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Colors.black.withOpacity(
-                _hovered ? (isDark ? 0.38 : 0.1) : (isDark ? 0.2 : 0.04),
-              ),
-              blurRadius: _hovered ? 16 : 8,
-              offset: Offset(0, _hovered ? 6 : 2),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onTap,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                AspectRatio(
-                  aspectRatio: 16 / 10,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: <Widget>[
-                      AnimatedScale(
-                        scale: _hovered ? 1.04 : 1.0,
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        child:
-                            AppNetworkImage(url: video.cover, seed: video.vid),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: widget.onTap,
+        onHover: (value) => setState(() => _hovered = value),
+        borderRadius: BorderRadius.circular(13),
+        hoverColor: Colors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: HomeGridLayout.coverRatio,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(13),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    AnimatedScale(
+                      scale: _hovered ? 1.045 : 1,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: AppNetworkImage(
+                        url: video.cover,
+                        seed: video.vid,
+                        showPlayOverlay: false,
                       ),
-                      Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: <Color>[
-                                Colors.transparent,
-                                Colors.black.withOpacity(0.72),
-                              ],
-                              stops: const <double>[0.48, 1.0],
-                            ),
-                          ),
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Color(0xC0000010)],
+                          stops: [0.52, 1],
                         ),
                       ),
-                      Positioned(
-                        left: 8,
-                        right: 8,
-                        bottom: 6,
+                    ),
+                    Positioned(
+                      bottom: 7,
+                      left: 8,
+                      right: 8,
+                      child: DefaultTextStyle.merge(
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                         child: Row(
-                          children: <Widget>[
-                            const Icon(
-                              Icons.play_circle_outline_rounded,
-                              size: 13,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              Formatters.count(video.view),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(
-                              Icons.chat_bubble_outline_rounded,
-                              size: 12,
-                              color: Colors.white70,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              Formatters.count(video.reply),
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 11,
-                              ),
-                            ),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 1.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.5),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                Formatters.duration(video.duration),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontFeatures: <FontFeature>[
-                                    FontFeature.tabularFigures(),
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.play_circle_outline_rounded,
+                                      size: 14,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(Formatters.count(video.view)),
                                   ],
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 8),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 58),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child:
+                                    Text(Formatters.duration(video.duration)),
+                              ),
+                            ),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: <Widget>[
-                        Text(
-                          video.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            height: 1.35,
-                            color: _hovered ? AppColors.primary : null,
-                          ),
-                        ),
-                        Row(
-                          children: <Widget>[
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: Theme.of(context).dividerColor,
-                                ),
-                              ),
-                              child: Text(
-                                'UP',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: muted,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
-                                video.owner.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12, color: muted),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? AppColors.primarySoftDark
-                                    : AppColors.primarySoftLight,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                video.tname,
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(height: 9),
+            Text(
+              video.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: HomeGridLayout.titleSize,
+                fontWeight: FontWeight.w600,
+                height: HomeGridLayout.titleHeight,
+                color: _hovered
+                    ? (isDark ? AppColors.primaryLight : AppColors.primaryInk)
+                    : null,
+              ),
+            ),
+            const Spacer(),
+            DefaultTextStyle.merge(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: HomeGridLayout.bylineSize,
+                height: 1.4,
+                color: muted,
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.person_outline_rounded, size: 16, color: muted),
+                  const SizedBox(width: 3),
+                  Expanded(flex: 2, child: Text(video.owner.name)),
+                  if (MediaQuery.sizeOf(context).width >= 600 &&
+                      video.tname.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(video.tname),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// 通用横向视频卡片：复用于排行榜（支持 Top 1/2/3 奖牌）、收藏夹与视频详情相关推荐，带桌面悬停高亮。
-class VideoListCard extends StatefulWidget {
+/// 排行和收藏共用的自适应列表。每行按文字实际高度排版。
+class VideoListSliver extends StatelessWidget {
+  const VideoListSliver({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.crossAxisExtent;
+        final columns = Responsive.horizontalListColumns(width);
+        final inset = ((width - 1320) / 2)
+            .clamp(width >= 600 ? 24.0 : 16.0, double.infinity);
+        return SliverPadding(
+          padding: EdgeInsets.fromLTRB(inset, 16, inset, 8),
+          sliver: SliverList.separated(
+            itemCount: (itemCount / columns).ceil(),
+            separatorBuilder: (_, __) => const SizedBox(height: 20),
+            itemBuilder: (context, row) {
+              final index = row * columns;
+              if (columns == 1) return itemBuilder(context, index);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: itemBuilder(context, index)),
+                  const SizedBox(width: 28),
+                  Expanded(
+                    child: index + 1 < itemCount
+                        ? itemBuilder(context, index + 1)
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 排行、收藏和相关推荐共用的横向视频卡片。
+class VideoListCard extends StatelessWidget {
   const VideoListCard({
     super.key,
     required this.video,
@@ -247,92 +217,57 @@ class VideoListCard extends StatefulWidget {
     this.rankIndex,
     this.trailing,
   });
-
   final VideoModel video;
   final VoidCallback onTap;
   final int? rankIndex;
   final Widget? trailing;
 
   @override
-  State<VideoListCard> createState() => _VideoListCardState();
-}
-
-class _VideoListCardState extends State<VideoListCard> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final video = widget.video;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final surface = Theme.of(context).colorScheme.surface;
-    final baseBorder = Theme.of(context).dividerColor;
-
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: _hovered ? AppColors.primary.withOpacity(0.5) : baseBorder,
-          ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Colors.black.withOpacity(
-                _hovered ? (isDark ? 0.34 : 0.08) : (isDark ? 0.16 : 0.03),
-              ),
-              blurRadius: _hovered ? 12 : 6,
-              offset: Offset(0, _hovered ? 4 : 2),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(9),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  SizedBox(
-                    width: 138,
-                    height: 86,
+    final muted = context.mutedText;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13),
+        hoverColor: context.accentSurface,
+        onTap: onTap,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = (constraints.maxWidth * 0.41).clamp(92.0, 192.0);
+            final info = TextStyle(fontSize: 12, height: 1.35, color: muted);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: width,
+                  child: AspectRatio(
+                    aspectRatio: HomeGridLayout.coverRatio,
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(13),
                       child: Stack(
                         fit: StackFit.expand,
-                        children: <Widget>[
-                          AnimatedScale(
-                            scale: _hovered ? 1.04 : 1.0,
-                            duration: const Duration(milliseconds: 220),
-                            child: AppNetworkImage(
-                              url: video.cover,
-                              seed: video.vid,
-                            ),
+                        children: [
+                          AppNetworkImage(
+                            url: video.cover,
+                            seed: video.vid,
+                            showPlayOverlay: false,
                           ),
-                          if (widget.rankIndex != null)
+                          if (rankIndex != null)
                             Positioned(
                               left: 6,
                               top: 6,
-                              child: _RankBadge(rank: widget.rankIndex!),
+                              child: _RankBadge(rank: rankIndex!),
                             ),
                           Positioned(
                             right: 6,
-                            bottom: 6,
+                            bottom: 5,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 5,
-                                vertical: 1.5,
+                                vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.58),
+                                color: Colors.black.withOpacity(0.68),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -340,7 +275,8 @@ class _VideoListCardState extends State<VideoListCard> {
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 11,
-                                  fontFeatures: <FontFeature>[
+                                  height: 1.12,
+                                  fontFeatures: [
                                     FontFeature.tabularFigures(),
                                   ],
                                 ),
@@ -351,62 +287,86 @@ class _VideoListCardState extends State<VideoListCard> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: SizedBox(
-                      height: 86,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: <Widget>[
-                          Text(
-                            video.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              height: 1.32,
-                              color: _hovered ? AppColors.primary : null,
-                            ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: width / HomeGridLayout.coverRatio,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          video.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: width > 155 ? 16 : 14.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.34,
                           ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                'UP · ${video.owner.name}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12, color: muted),
-                              ),
-                              const SizedBox(height: 3),
-                              Row(
-                                children: <Widget>[
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   Text(
-                                    '播放 ${Formatters.count(video.view)}',
-                                    style:
-                                        TextStyle(fontSize: 12, color: muted),
+                                    video.owner.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: info,
                                   ),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    '赞 ${Formatters.count(video.like)}',
-                                    style:
-                                        TextStyle(fontSize: 12, color: muted),
+                                  const SizedBox(height: 3),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.play_circle_outline_rounded,
+                                          size: 14,
+                                          color: muted,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          Formatters.count(video.view),
+                                          style: info,
+                                          semanticsLabel:
+                                              '播放 ${Formatters.count(video.view)}',
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Icon(
+                                          Icons.thumb_up_outlined,
+                                          size: 13,
+                                          color: muted,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          Formatters.count(video.like),
+                                          style: info,
+                                          semanticsLabel:
+                                              '点赞 ${Formatters.count(video.like)}',
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  const Spacer(),
-                                  if (widget.trailing != null) widget.trailing!,
                                 ],
                               ),
-                            ],
-                          ),
-                        ],
-                      ),
+                            ),
+                            if (trailing != null) trailing!,
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -415,45 +375,38 @@ class _VideoListCardState extends State<VideoListCard> {
 
 class _RankBadge extends StatelessWidget {
   const _RankBadge({required this.rank});
-
   final int rank;
-
   @override
   Widget build(BuildContext context) {
-    final (List<Color> colors, Color textColor) = switch (rank) {
-      1 => (
-          <Color>[AppColors.goldStart, AppColors.goldEnd],
-          const Color(0xFF451A03),
-        ),
-      2 => (
-          <Color>[AppColors.silverStart, AppColors.silverEnd],
-          const Color(0xFF0F172A),
-        ),
-      3 => (<Color>[AppColors.bronzeStart, AppColors.bronzeEnd], Colors.white),
-      _ => (<Color>[Colors.black87, Colors.black54], Colors.white),
+    final color = switch (rank) {
+      1 => AppColors.primaryInk,
+      2 => const Color(0xFFC24F19),
+      3 => const Color(0xFF986110),
+      _ => const Color(0xC51D2033),
     };
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: colors),
-        borderRadius: BorderRadius.circular(6),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withOpacity(0.25),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
+        color: color,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (rank <= 3) ...[
+          const Icon(Icons.emoji_events_rounded, size: 16, color: Colors.white),
+          const SizedBox(width: 3),
         ],
-      ),
-      child: Text(
-        'TOP $rank',
-        style: TextStyle(
-          color: textColor,
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
+        Text(
+          rank.toString().padLeft(2, '0'),
+          semanticsLabel: '第 $rank 名',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            height: 1.15,
+            fontWeight: FontWeight.w800,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
         ),
-      ),
+      ]),
     );
   }
 }

@@ -5,8 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/utils/responsive.dart';
 import '../../core/widgets/load_more_footer.dart';
+import '../../core/widgets/section_heading.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../../core/widgets/state_views.dart';
 import '../../core/widgets/video_card.dart';
@@ -22,12 +22,18 @@ class RankingPage extends StatelessWidget {
     return DefaultTabController(
       length: RankingSort.values.length,
       child: Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
         appBar: AppBar(
-          title: const Text('排行榜'),
-          bottom: TabBar(
-            tabs: RankingSort.values
-                .map((sort) => Tab(text: sort.label))
-                .toList(),
+          centerTitle: false,
+          titleSpacing: MediaQuery.sizeOf(context).width >= 600 ? 24 : 16,
+          toolbarHeight: 64,
+          title: const SectionHeading(
+            '排行榜',
+            icon: Icons.local_fire_department_rounded,
+          ),
+          bottom: ChannelTabs(
+            labels: RankingSort.values.map((sort) => sort.label).toList(),
+            inset: MediaQuery.sizeOf(context).width >= 600 ? 22 : 14,
           ),
         ),
         body: TabBarView(
@@ -116,69 +122,30 @@ class _RankingTabViewState extends State<_RankingTabView>
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: () => controller.refresh(widget.sort),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final columns =
-              Responsive.horizontalListColumns(constraints.maxWidth);
-          final isWide = columns > 1;
-          final pad = isWide ? 20.0 : 12.0;
-
-          return CustomScrollView(
-            controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: <Widget>[
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(pad, pad, pad, 8),
-                sliver: isWide
-                    ? SliverGrid(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 14,
-                          mainAxisSpacing: 12,
-                          mainAxisExtent: 108,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final video = tabState.videos[index];
-                            return VideoListCard(
-                              video: video,
-                              rankIndex: index + 1,
-                              onTap: () => context.push(
-                                '/video/${video.vid}',
-                                extra: video,
-                              ),
-                            );
-                          },
-                          childCount: tabState.videos.length,
-                        ),
-                      )
-                    : SliverList.separated(
-                        itemCount: tabState.videos.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final video = tabState.videos[index];
-                          return VideoListCard(
-                            video: video,
-                            rankIndex: index + 1,
-                            onTap: () => context.push(
-                              '/video/${video.vid}',
-                              extra: video,
-                            ),
-                          );
-                        },
-                      ),
-              ),
-              SliverToBoxAdapter(
-                child: LoadMoreFooter(
-                  isLoading: tabState.isLoadingMore,
-                  hasMore: tabState.hasMore,
-                  itemCount: tabState.videos.length,
-                ),
-              ),
-            ],
-          );
-        },
+      child: CustomScrollView(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          VideoListSliver(
+            itemCount: tabState.videos.length,
+            itemBuilder: (context, index) {
+              final video = tabState.videos[index];
+              return VideoListCard(
+                video: video,
+                rankIndex: index + 1,
+                onTap: () => context.push('/video/${video.vid}', extra: video),
+              );
+            },
+          ),
+          SliverToBoxAdapter(
+            child: LoadMoreFooter(
+              onLoadMore: () => controller.loadMore(widget.sort),
+              isLoading: tabState.isLoadingMore,
+              hasMore: tabState.hasMore,
+              itemCount: tabState.videos.length,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'cover_art.dart';
 
 /// 统一网络图片组件：内部使用 [CachedNetworkImage] 做磁盘与内存缓存，
 /// 当链接为空或加载失败时自动展示与视频 ID 绑定的定制矢量风格渐变封面。
@@ -37,6 +38,18 @@ class AppNetworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 内置演示数据使用本地矢量封面，避免发起无效的网络请求。
+    const prefix = 'artwork:';
+    if (url.startsWith(prefix)) {
+      return ClipRRect(
+        borderRadius: borderRadius,
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: CoverArt(url.substring(prefix.length)),
+        ),
+      );
+    }
     final hash = seed.hashCode.abs();
     final palette = _palettes[hash % _palettes.length];
     final placeholder = _ArtisticCoverFallback(

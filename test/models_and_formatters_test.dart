@@ -34,6 +34,8 @@ void main() {
             'cover': '',
             'createTime': '2026-12-31',
           },
+          <String, dynamic>{'type': 'recommend', 'url': 'https://example.org'},
+          <String, dynamic>{'type': 'video', 'url': ''},
         ],
         'categoryList': <Map<String, dynamic>>[
           <String, dynamic>{'name': '推荐', 'count': 10},
@@ -56,7 +58,7 @@ void main() {
         ],
       });
 
-      expect(home.bannerList, hasLength(1));
+      expect(home.videoBanners.single.url, 'BV1fa411x7A1');
       expect(home.bannerList.first.isVideo, isTrue);
       expect(home.categoryList.map((c) => c.name), <String>['推荐', '科技']);
       expect(home.videoList.first.vid, 'BV1fa411x7A1');
@@ -101,9 +103,11 @@ void main() {
       });
 
       expect(profile.name, 'Tester');
-      expect(profile.courseList.first.name, 'Flutter 进阶');
-      expect(profile.benefitList.first.name, '交流群');
-
+      expect(profile.favorite, 3);
+      expect(profile.like, 4);
+      expect(profile.browsing, 50);
+      expect(profile.coin, 100);
+      expect(profile.fans, 20);
       final ranking = RankingModel.fromJson(<String, dynamic>{
         'total': 1,
         'list': <Map<String, dynamic>>[

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../utils/responsive.dart';
+import 'video_card.dart';
 
 /// 呼吸式骨架屏色块：用于频道切换、榜单首屏等加载过渡态。
 class SkeletonBox extends StatefulWidget {
@@ -66,45 +67,34 @@ class HomeGridSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (_, constraints) {
-        final columns = Responsive.homeGridColumns(constraints.maxWidth);
+        final layout = HomeGridLayout(
+          constraints.maxWidth,
+          MediaQuery.textScalerOf(context),
+        );
         return GridView.builder(
-          padding: EdgeInsets.all(columns > 2 ? 20 : 12),
+          padding: EdgeInsets.symmetric(
+            horizontal: layout.inset,
+            vertical: layout.spacing,
+          ),
           physics: const NeverScrollableScrollPhysics(),
           shrinkWrap: true,
-          itemCount: columns * 2,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: columns > 2 ? 14 : 10,
-            mainAxisSpacing: columns > 2 ? 14 : 10,
-            childAspectRatio: 0.86,
-          ),
-          itemBuilder: (_, __) {
-            return const Card(
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  SkeletonBox(
-                    height: 108,
-                    borderRadius: BorderRadius.zero,
-                  ),
-                  Padding(
-                    padding: EdgeInsets.all(10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        SkeletonBox(height: 14),
-                        SizedBox(height: 6),
-                        SkeletonBox(height: 14, width: 110),
-                        SizedBox(height: 10),
-                        SkeletonBox(height: 12, width: 72),
-                      ],
-                    ),
-                  ),
-                ],
+          itemCount: layout.columns * 2,
+          gridDelegate: layout.delegate,
+          itemBuilder: (_, __) => const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              AspectRatio(
+                aspectRatio: HomeGridLayout.coverRatio,
+                child: SkeletonBox(height: double.infinity),
               ),
-            );
-          },
+              SizedBox(height: 10),
+              SkeletonBox(height: 14),
+              SizedBox(height: 6),
+              SkeletonBox(height: 14, width: 110),
+              SizedBox(height: 10),
+              SkeletonBox(height: 12, width: 72),
+            ],
+          ),
         );
       },
     );
@@ -117,27 +107,27 @@ class VideoListSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      padding: const EdgeInsets.all(12),
+    return CustomScrollView(
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: 6,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, __) {
-        return const Card(
-          child: Padding(
-            padding: EdgeInsets.all(10),
-            child: Row(
-              children: <Widget>[
-                SkeletonBox(
-                  width: 136,
-                  height: 84,
-                  borderRadius: BorderRadius.all(Radius.circular(10)),
+      slivers: [
+        VideoListSliver(
+          itemCount: 8,
+          itemBuilder: (_, __) => const Row(
+            children: [
+              Expanded(
+                flex: 41,
+                child: AspectRatio(
+                  aspectRatio: HomeGridLayout.coverRatio,
+                  child: SkeletonBox(height: double.infinity),
                 ),
-                SizedBox(width: 12),
-                Expanded(
+              ),
+              Expanded(
+                flex: 59,
+                child: Padding(
+                  padding: EdgeInsets.only(left: 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
+                    children: [
                       SkeletonBox(height: 14),
                       SizedBox(height: 6),
                       SkeletonBox(height: 14, width: 130),
@@ -146,11 +136,11 @@ class VideoListSkeleton extends StatelessWidget {
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }

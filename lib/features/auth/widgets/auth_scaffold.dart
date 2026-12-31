@@ -2,32 +2,36 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/cloud_scene.dart';
 import 'bili_mascot_header.dart';
 
-/// 登录页与注册页复用的沉浸式视觉骨架（含珊瑚粉渐变头图、探头小电视、圆角卡片、分段切换与协议勾选）：
-/// - 手机窄屏：全屏上下结构；
-/// - 电脑宽屏（>= 640px）：居中 440px 悬浮圆角卡片。
-class AuthScaffold extends StatelessWidget {
+/// 手机纵向排列，宽屏时插画与表单并排。整个页面可以随键盘滚动。
+class AuthScaffold extends StatefulWidget {
   const AuthScaffold({
     super.key,
     required this.isRegister,
     required this.title,
     required this.subtitle,
-    required this.protectPassword,
+    required this.userController,
+    required this.passwordController,
+    required this.passwordFocus,
     required this.formKey,
-    required this.fields,
+    this.fields = const [],
     required this.agreed,
     required this.onToggleAgreed,
     required this.isSubmitting,
     required this.submitLabel,
     required this.onSubmit,
     required this.onSwitchMode,
+    this.errorMessage,
   });
 
   final bool isRegister;
   final String title;
   final String subtitle;
-  final bool protectPassword;
+  final TextEditingController userController;
+  final TextEditingController passwordController;
+  final FocusNode passwordFocus;
   final GlobalKey<FormState> formKey;
   final List<Widget> fields;
   final bool agreed;
@@ -36,315 +40,317 @@ class AuthScaffold extends StatelessWidget {
   final String submitLabel;
   final VoidCallback onSubmit;
   final VoidCallback onSwitchMode;
+  final String? errorMessage;
+
+  @override
+  State<AuthScaffold> createState() => _AuthScaffoldState();
+}
+
+class _AuthScaffoldState extends State<AuthScaffold> {
+  bool _showPassword = false;
 
   @override
   Widget build(BuildContext context) {
-    final surface = Theme.of(context).colorScheme.surface;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted =
-        isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final inputBg = isDark ? AppColors.darkInput : AppColors.lightInput;
-    final isWide = MediaQuery.sizeOf(context).width >= 640;
-
-    final hero = Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            Color(0xFFFB7299),
-            Color(0xFFF43F5E),
-            Color(0xFFFB923C),
-          ],
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        top: !isWide,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Column(
-            children: <Widget>[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: <Widget>[
-                  _HeroPillButton(
-                    icon: Icons.arrow_back_ios_new_rounded,
-                    label: '返回',
-                    onTap: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go('/home');
-                      }
-                    },
+    final scheme = Theme.of(context).colorScheme;
+    final size = MediaQuery.sizeOf(context);
+    final split = size.width >= 860;
+    final inset = size.width >= 600;
+    final compact =
+        size.height < 650 || MediaQuery.viewInsetsOf(context).bottom > 0;
+    final dense = compact || widget.isRegister;
+    final scene = CloudScene(
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            top: split ? 32 : 48,
+            bottom: split ? 0 : 8,
+            child: Center(
+              child: FractionallySizedBox(
+                widthFactor: split ? 0.66 : 0.52,
+                child: FittedBox(
+                  fit: BoxFit.contain,
+                  child: ListenableBuilder(
+                    listenable: widget.passwordFocus,
+                    builder: (_, __) => BiliMascotHeader(
+                      protectPassword: widget.passwordFocus.hasFocus,
+                    ),
                   ),
-                  _HeroPillButton(
-                    label: '先逛逛',
-                    onTap: () => context.go('/home'),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 12,
+            top: 10,
+            right: 12,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  tooltip: '返回',
+                  style: IconButton.styleFrom(
+                    backgroundColor: scheme.surface.withOpacity(.84),
+                    foregroundColor: scheme.onSurface,
+                  ),
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/home');
+                    }
+                  },
+                  icon: const Icon(Icons.arrow_back_rounded, size: 21),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: scheme.onSurface,
+                    backgroundColor: scheme.surface.withOpacity(.84),
+                  ),
+                  onPressed: () => context.go('/home'),
+                  child: const Text('先逛逛'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final form = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: split
+            ? 44
+            : inset
+                ? 34
+                : size.width < 360
+                    ? 20
+                    : 26,
+        vertical: split
+            ? 40
+            : dense
+                ? 18
+                : 28,
+      ),
+      child: AutofillGroup(
+        child: Form(
+          key: widget.formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.title,
+                style: TextStyle(
+                  fontSize: split ? 30 : 26,
+                  height: 1.25,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.6,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                widget.subtitle,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: context.mutedText,
+                ),
+              ),
+              SizedBox(height: dense ? 18 : 26),
+              AuthField(
+                label: '账号或手机号',
+                hint: '请输入账号或手机号',
+                controller: widget.userController,
+                icon: Icons.person_outline_rounded,
+                autofillHints: const [AutofillHints.username],
+                validator: (v) =>
+                    v == null || v.trim().isEmpty ? '请输入账号或手机号' : null,
+                suffix: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: widget.userController,
+                  builder: (_, value, __) => value.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : IconButton(
+                          tooltip: '清空账号',
+                          onPressed: widget.userController.clear,
+                          icon: const Icon(Icons.cancel_rounded, size: 18),
+                        ),
+                ),
+              ),
+              SizedBox(height: dense ? 12 : 18),
+              AuthField(
+                label: '密码',
+                controller: widget.passwordController,
+                focusNode: widget.passwordFocus,
+                obscureText: !_showPassword,
+                icon: Icons.lock_outline_rounded,
+                suffix: IconButton(
+                  tooltip: _showPassword ? '隐藏密码' : '显示密码',
+                  onPressed: () =>
+                      setState(() => _showPassword = !_showPassword),
+                  icon: Icon(
+                    _showPassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 20,
+                  ),
+                ),
+                hint: widget.isRegister ? '至少 4 位' : '请输入密码',
+                autofillHints: widget.isRegister
+                    ? const [AutofillHints.newPassword]
+                    : const [AutofillHints.password],
+                validator: (v) {
+                  if (widget.isRegister) {
+                    return v == null || v.length < 4 ? '密码长度至少为 4 位' : null;
+                  }
+                  return v == null || v.isEmpty ? '请输入密码' : null;
+                },
+                onDone: widget.isRegister ? null : widget.onSubmit,
+              ),
+              ...widget.fields,
+              const SizedBox(height: 10),
+              Semantics(
+                checked: widget.agreed,
+                child: InkWell(
+                  onTap: widget.isSubmitting ? null : widget.onToggleAgreed,
+                  borderRadius: BorderRadius.circular(10),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 46),
+                    child: Row(
+                      children: [
+                        Icon(
+                          widget.agreed
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          color: widget.agreed
+                              ? context.accent
+                              : context.mutedText,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            '已阅读并同意《用户协议》和《隐私政策》',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.5,
+                              color: context.mutedText,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (widget.errorMessage != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      widget.errorMessage!,
+                      style: TextStyle(color: scheme.error, fontSize: 13),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              FilledButton(
+                onPressed: widget.isSubmitting ? null : widget.onSubmit,
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+                child: widget.isSubmitting
+                    ? SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: widget.isRegister ? '注册中' : '登录中',
+                        ),
+                      )
+                    : Text(
+                        widget.submitLabel,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    widget.isRegister ? '已有账号？' : '还没有账号？',
+                    style: TextStyle(color: context.mutedText, fontSize: 14),
+                  ),
+                  TextButton(
+                    onPressed: widget.isSubmitting ? null : widget.onSwitchMode,
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.accent,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    child: Text(
+                      widget.isRegister ? '去登录' : '立即注册',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.88),
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Transform.translate(
-                offset: const Offset(0, 12),
-                child: BiliMascotHeader(protectPassword: protectPassword),
               ),
             ],
           ),
         ),
       ),
     );
-
-    final formContent = Form(
-      key: formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: inputBg,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: <Widget>[
-                _SegmentTab(
-                  label: '密码登录',
-                  active: !isRegister,
-                  surface: surface,
-                  muted: muted,
-                  onTap: isRegister ? onSwitchMode : null,
-                ),
-                _SegmentTab(
-                  label: '账号注册',
-                  active: isRegister,
-                  surface: surface,
-                  muted: muted,
-                  onTap: isRegister ? null : onSwitchMode,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          ...fields,
-          const SizedBox(height: 14),
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: onToggleAgreed,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: <Widget>[
-                  Icon(
-                    agreed
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 18,
-                    color: agreed ? AppColors.primary : muted,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        style: TextStyle(fontSize: 12, color: muted),
-                        children: const <InlineSpan>[
-                          TextSpan(text: '已阅读并同意 '),
-                          TextSpan(
-                            text: '《用户协议》',
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w600,
+    final heroHeight = compact || widget.isRegister
+        ? 146.0
+        : (size.height * 0.305).clamp(178.0, 278.0);
+    return Scaffold(
+      backgroundColor: inset ? null : scheme.surface,
+      body: SafeArea(
+        child: Align(
+          alignment: inset ? Alignment.center : Alignment.topCenter,
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: EdgeInsets.all(inset ? 24 : 0),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: split
+                    ? 980
+                    : inset
+                        ? 520
+                        : double.infinity,
+              ),
+              child: Material(
+                borderRadius: BorderRadius.circular(inset ? 24 : 0),
+                color: scheme.surface,
+                clipBehavior: Clip.antiAlias,
+                child: split
+                    ? Stack(
+                        children: [
+                          Positioned.fill(
+                            child: FractionallySizedBox(
+                              widthFactor: .48,
+                              alignment: Alignment.centerLeft,
+                              child: scene,
                             ),
                           ),
-                          TextSpan(text: ' 与 '),
-                          TextSpan(
-                            text: '《隐私政策》',
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w600,
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: FractionallySizedBox(
+                              widthFactor: .52,
+                              child: form,
                             ),
                           ),
                         ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(height: heroHeight, child: scene),
+                          form,
+                        ],
                       ),
-                    ),
-                  ),
-                ],
               ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            height: 46,
-            child: FilledButton(
-              onPressed: isSubmitting ? null : onSubmit,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: isSubmitting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(
-                      submitLabel,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-            ),
-          ),
-          if (!isWide) const Spacer(),
-          const SizedBox(height: 14),
-          Center(
-            child: TextButton(
-              onPressed: onSwitchMode,
-              child: Text.rich(
-                TextSpan(
-                  style: TextStyle(fontSize: 13, color: muted),
-                  children: <InlineSpan>[
-                    TextSpan(text: isRegister ? '已有账号？' : '还没有账号？'),
-                    TextSpan(
-                      text: isRegister ? '直接登录 →' : '去注册一个 →',
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (isWide) {
-      return Scaffold(
-        body: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Card(
-                clipBehavior: Clip.antiAlias,
-                elevation: 4,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  side: BorderSide(color: Theme.of(context).dividerColor),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    hero,
-                    Container(
-                      width: double.infinity,
-                      color: surface,
-                      padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
-                      child: formContent,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Scaffold(
-      body: CustomScrollView(
-        slivers: <Widget>[
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Column(
-              children: <Widget>[
-                hero,
-                Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: surface,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(28),
-                      ),
-                    ),
-                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
-                    child: formContent,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SegmentTab extends StatelessWidget {
-  const _SegmentTab({
-    required this.label,
-    required this.active,
-    required this.surface,
-    required this.muted,
-    this.onTap,
-  });
-
-  final String label;
-  final bool active;
-  final Color surface;
-  final Color muted;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: active
-              ? BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(10),
-                )
-              : null,
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: active ? AppColors.primary : muted,
-              fontSize: 13,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w600,
             ),
           ),
         ),
@@ -353,46 +359,62 @@ class _SegmentTab extends StatelessWidget {
   }
 }
 
-class _HeroPillButton extends StatelessWidget {
-  const _HeroPillButton({
+/// 两种账号表单共用的标签、焦点边框与错误提示。
+class AuthField extends StatelessWidget {
+  const AuthField({
+    super.key,
     required this.label,
-    required this.onTap,
+    required this.hint,
+    required this.controller,
+    required this.validator,
+    this.focusNode,
+    this.obscureText = false,
+    this.autofillHints,
     this.icon,
+    this.suffix,
+    this.onDone,
   });
-
   final String label;
-  final VoidCallback onTap;
+  final String hint;
+  final TextEditingController controller;
+  final FormFieldValidator<String> validator;
+  final FocusNode? focusNode;
+  final bool obscureText;
+  final Iterable<String>? autofillHints;
   final IconData? icon;
+  final Widget? suffix;
+  final VoidCallback? onDone;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withOpacity(0.2),
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (icon != null) ...<Widget>[
-                Icon(icon, size: 13, color: Colors.white),
-                const SizedBox(width: 4),
-              ],
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          focusNode: focusNode,
+          autofillHints: autofillHints,
+          obscureText: obscureText,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction:
+              onDone == null ? TextInputAction.next : TextInputAction.done,
+          onFieldSubmitted: onDone == null ? null : (_) => onDone!(),
+          validator: validator,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: icon == null ? null : Icon(icon, size: 21),
+            suffixIcon: suffix,
+            errorMaxLines: 2,
           ),
         ),
-      ),
+      ],
     );
   }
 }

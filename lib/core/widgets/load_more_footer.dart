@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../utils/responsive.dart';
 
 /// 列表底部自动分页状态提示组件（加载中 / 继续下滑 / 已经到底）。
 class LoadMoreFooter extends StatelessWidget {
@@ -9,11 +10,13 @@ class LoadMoreFooter extends StatelessWidget {
     required this.isLoading,
     required this.hasMore,
     this.itemCount = 0,
+    required this.onLoadMore,
   });
 
   final bool isLoading;
   final bool hasMore;
   final int itemCount;
+  final VoidCallback onLoadMore;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +64,16 @@ class LoadMoreFooter extends StatelessWidget {
       );
     }
 
+    if (Responsive.isDesktop(context)) {
+      return Center(
+        child: TextButton.icon(
+          onPressed: onLoadMore,
+          icon: const Icon(Icons.expand_more_rounded),
+          label: const Text('加载更多'),
+          style: TextButton.styleFrom(foregroundColor: context.mutedText),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Center(

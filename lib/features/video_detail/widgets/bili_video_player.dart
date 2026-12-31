@@ -21,6 +21,7 @@ class BiliVideoPlayer extends StatefulWidget {
     required this.vid,
     required this.durationSeconds,
     required this.onBack,
+    this.showBack = true,
     this.title = '',
   });
 
@@ -29,6 +30,7 @@ class BiliVideoPlayer extends StatefulWidget {
   final String vid;
   final int durationSeconds;
   final VoidCallback onBack;
+  final bool showBack;
   final String title;
 
   @override
@@ -36,20 +38,17 @@ class BiliVideoPlayer extends StatefulWidget {
 }
 
 class _BiliVideoPlayerState extends State<BiliVideoPlayer> {
-  static const List<double> _speeds = <double>[1.0, 1.25, 1.5, 2.0, 0.5];
-
   /// 通知内嵌态与全屏页实时同步播放状态（进度、暂停、倍速），避免全屏切换重播。
   final ValueNotifier<int> _stateVersion = ValueNotifier<int>(0);
 
   VideoPlayerController? _controller;
   Timer? _previewTimer;
-  int _speedIndex = 0;
+  double _currentSpeed = 1;
+  bool _failed = false;
   bool _isInitialized = false;
   bool _isPlaying = true;
   bool _isFullscreen = false;
   double _previewPositionSec = 0;
-
-  double get _currentSpeed => _speeds[_speedIndex];
 
   bool get _isMobilePlatform =>
       !kIsWeb &&
@@ -79,34 +78,51 @@ class _BiliVideoPlayerState extends State<BiliVideoPlayer> {
     }
   }
 
-  /// 初始化网络视频播放器；若流地址无效或解码失败则平滑降级为模拟预览计时器。
+  // 无视频源时明确标注预览。真实网络播放失败时保留重试入口。
   Future<void> _initPlayer() async {
-    if (widget.videoUrl.startsWith('http')) {
-      try {
-        final controller =
-            VideoPlayerController.networkUrl(Uri.parse(widget.videoUrl));
-        _controller = controller;
-        await controller.initialize();
-        if (!mounted) return;
-        await controller.setPlaybackSpeed(_currentSpeed);
-        await controller.play();
-        controller.addListener(_onPlayerTick);
-        _isInitialized = true;
-        _isPlaying = true;
-        _notifyStateChanged();
-        return;
-      } catch (_) {
-        // 视频流不可解码时降级为模拟预览播放
-        await _controller?.dispose();
-        _controller = null;
-      }
+    _failed = false;
+    if (widget.videoUrl.isEmpty) {
+      _startPreviewTimer();
+      return;
     }
-
-    _startPreviewTimer();
+    final uri = Uri.tryParse(widget.videoUrl);
+    if (uri == null || !['https', 'http'].contains(uri.scheme)) {
+      _failed = true;
+      _notifyStateChanged();
+      return;
+    }
+    final controller = VideoPlayerController.networkUrl(uri);
+    _controller = controller;
+    _notifyStateChanged();
+    try {
+      await controller.initialize();
+      if (_controller != controller) return;
+      await controller.setPlaybackSpeed(_currentSpeed);
+      if (_controller != controller) return;
+      await controller.play();
+      if (_controller != controller) return;
+      controller.addListener(_onPlayerTick);
+      _isInitialized = true;
+      _onPlayerTick();
+    } catch (_) {
+      if (_controller != controller) return;
+      _failed = true;
+      _disposePlayer();
+      _notifyStateChanged();
+    }
   }
 
   void _onPlayerTick() {
+    final value = _controller?.value;
+    if (value == null) return;
+    _failed = value.hasError;
+    _isPlaying = value.isPlaying;
     _notifyStateChanged();
+  }
+
+  void _retry() {
+    _disposePlayer();
+    unawaited(_initPlayer());
   }
 
   void _startPreviewTimer() {
@@ -115,7 +131,8 @@ class _BiliVideoPlayerState extends State<BiliVideoPlayer> {
       if (!mounted || !_isPlaying) return;
       final total = widget.durationSeconds > 0 ? widget.durationSeconds : 300;
       _previewPositionSec =
-          (_previewPositionSec + _currentSpeed) % total.toDouble();
+          (_previewPositionSec + _currentSpeed).clamp(0.0, total.toDouble());
+      if (_previewPositionSec >= total) _isPlaying = false;
       _notifyStateChanged();
     });
   }
@@ -150,17 +167,30 @@ class _BiliVideoPlayerState extends State<BiliVideoPlayer> {
       _notifyStateChanged();
       return;
     }
+    if (_previewPositionSec >=
+        (widget.durationSeconds > 0 ? widget.durationSeconds : 300)) {
+      _previewPositionSec = 0;
+    }
     _isPlaying = !_isPlaying;
     _notifyStateChanged();
   }
 
-  /// 循环切换播放倍速（1.0x -> 1.25x -> 1.5x -> 2.0x -> 0.5x）。
-  Future<void> _cycleSpeed() async {
-    _speedIndex = (_speedIndex + 1) % _speeds.length;
+  Future<void> _setSpeed(double speed) async {
     final controller = _controller;
     if (controller != null && _isInitialized) {
-      await controller.setPlaybackSpeed(_currentSpeed);
+      try {
+        await controller.setPlaybackSpeed(speed);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('当前视频不支持此倍速')),
+          );
+        }
+        return;
+      }
+      if (_controller != controller) return;
     }
+    _currentSpeed = speed;
     _notifyStateChanged();
   }
 
@@ -258,7 +288,11 @@ class _BiliVideoPlayerState extends State<BiliVideoPlayer> {
       progress: progress,
       onBack: onBack,
       onTogglePlay: _togglePlay,
-      onCycleSpeed: _cycleSpeed,
+      showBack: fullscreen || widget.showBack,
+      preview: widget.videoUrl.isEmpty,
+      failed: _failed,
+      onRetry: _retry,
+      onSpeed: _setSpeed,
       onSeek: _seekToRatio,
       onToggleFullscreen: onToggleFullscreen,
     );
@@ -329,7 +363,11 @@ class _PlayerSurface extends StatefulWidget {
     required this.progress,
     required this.onBack,
     required this.onTogglePlay,
-    required this.onCycleSpeed,
+    required this.showBack,
+    required this.preview,
+    required this.failed,
+    required this.onRetry,
+    required this.onSpeed,
     required this.onSeek,
     required this.onToggleFullscreen,
   });
@@ -346,7 +384,11 @@ class _PlayerSurface extends StatefulWidget {
   final double progress;
   final VoidCallback onBack;
   final VoidCallback onTogglePlay;
-  final VoidCallback onCycleSpeed;
+  final bool showBack;
+  final bool preview;
+  final bool failed;
+  final VoidCallback onRetry;
+  final ValueChanged<double> onSpeed;
   final ValueChanged<double> onSeek;
   final VoidCallback onToggleFullscreen;
 
@@ -355,247 +397,415 @@ class _PlayerSurface extends StatefulWidget {
 }
 
 class _PlayerSurfaceState extends State<_PlayerSurface> {
-  bool _showControls = true;
+  final _focus = FocusNode(debugLabel: '视频播放器');
+  Timer? _hideTimer;
+  bool _visible = true;
+  bool _menuOpen = false;
+  double? _drag;
+
+  bool get _ready =>
+      !widget.failed && (widget.preview || widget.controller != null);
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleHide();
+  }
+
+  @override
+  void didUpdateWidget(_PlayerSurface oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.vid != oldWidget.vid ||
+        oldWidget.isPlaying != widget.isPlaying ||
+        widget.failed != oldWidget.failed ||
+        widget.controller != oldWidget.controller) {
+      _visible = true;
+      _scheduleHide();
+    }
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _scheduleHide() {
+    _hideTimer?.cancel();
+    if (!_ready || !widget.isPlaying || _menuOpen || _drag != null) return;
+    _hideTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted && !MediaQuery.accessibleNavigationOf(context)) {
+        setState(() => _visible = false);
+      }
+    });
+  }
+
+  void _reveal() {
+    if (!_visible) setState(() => _visible = true);
+    _scheduleHide();
+  }
+
+  void _toggle() {
+    _reveal();
+    if (_ready) widget.onTogglePlay();
+  }
+
+  void _skip(int seconds) {
+    if (!_ready || widget.totalSeconds <= 0) return;
+    _reveal();
+    widget.onSeek((widget.currentSeconds + seconds) / widget.totalSeconds);
+  }
+
+  String _speedLabel(double speed) =>
+      '${speed.toString().replaceFirst(RegExp(r'\.0$'), '')}×';
 
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
-
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        // 背景视频与手势层：单击显隐控制栏，双击播放/暂停，不拦截上方按钮的点击事件
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _showControls = !_showControls),
-          onDoubleTap: widget.onTogglePlay,
-          child: controller != null
-              ? FittedBox(
-                  fit: BoxFit.contain,
-                  child: SizedBox(
-                    width: controller.value.size.width,
-                    height: controller.value.size.height,
-                    child: VideoPlayer(controller),
-                  ),
-                )
-              : AppNetworkImage(
-                  url: widget.coverUrl,
-                  seed: widget.vid,
-                  showPlayOverlay: false,
-                ),
-        ),
-
-        // 控制栏显隐过渡层
-        AnimatedOpacity(
-          opacity: _showControls ? 1 : 0,
-          duration: const Duration(milliseconds: 180),
-          child: IgnorePointer(
-            ignoring: !_showControls,
+    final position = _drag == null
+        ? widget.currentSeconds
+        : (_drag! * widget.totalSeconds).round();
+    final time =
+        '${Formatters.duration(position)} / ${Formatters.duration(widget.totalSeconds)}';
+    final buffering = controller?.value.isBuffering ?? false;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.space, includeRepeats: false):
+            _toggle,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _skip(-10),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _skip(10),
+        const SingleActivator(LogicalKeyboardKey.keyF, includeRepeats: false):
+            widget.onToggleFullscreen,
+        if (widget.fullscreen)
+          const SingleActivator(LogicalKeyboardKey.escape): widget.onBack,
+      },
+      child: Focus(
+        autofocus: true,
+        focusNode: _focus,
+        child: MouseRegion(
+          onHover: (_) => _reveal(),
+          child: Listener(
+            onPointerDown: (_) => _focus.requestFocus(),
             child: Stack(
               fit: StackFit.expand,
-              children: <Widget>[
-                // 上下渐变遮罩，保证白色控制图标与文字清晰可读（不拦截中间手势）
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: <Color>[
-                          Colors.black.withOpacity(0.58),
-                          Colors.transparent,
-                          Colors.black.withOpacity(0.76),
-                        ],
-                        stops: const <double>[0.0, 0.45, 1.0],
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (!_visible) {
+                      _reveal();
+                    } else if (_ready && widget.isPlaying) {
+                      setState(() => _visible = false);
+                    }
+                  },
+                  onDoubleTap: _toggle,
+                  child: controller != null && !widget.failed
+                      ? FittedBox(
+                          fit: BoxFit.contain,
+                          child: SizedBox.fromSize(
+                            size: controller.value.size,
+                            child: VideoPlayer(controller),
+                          ),
+                        )
+                      : AppNetworkImage(
+                          url: widget.coverUrl,
+                          seed: widget.vid,
+                          showPlayOverlay: false,
+                        ),
+                ),
+                if (widget.preview)
+                  const Positioned(
+                    top: 12,
+                    right: 12,
+                    child: IgnorePointer(
+                      child: _PlayerBadge(
+                        label: '封面预览',
+                        icon: Icons.image_outlined,
                       ),
                     ),
                   ),
-                ),
-
-                // 顶部控制栏：返回、全屏标题、倍速切换
-                Positioned(
-                  left: 10,
-                  right: 10,
-                  top: 8,
-                  child: Row(
-                    children: <Widget>[
-                      _OverlayChip(
-                        icon: Icons.arrow_back_ios_new_rounded,
-                        label: widget.fullscreen ? '退出全屏' : '返回',
-                        onTap: widget.onBack,
-                      ),
-                      if (widget.fullscreen &&
-                          widget.title.isNotEmpty) ...<Widget>[
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            widget.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
+                if (!_ready || buffering)
+                  Center(
+                    child: widget.failed
+                        ? FilledButton.icon(
+                            onPressed: widget.onRetry,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('播放失败，重试'),
+                          )
+                        : const CircularProgressIndicator(
+                            color: Colors.white,
+                            semanticsLabel: '正在加载视频',
                           ),
-                        ),
-                      ] else
-                        const Spacer(),
-                      const SizedBox(width: 8),
-                      _OverlayChip(
-                        label: '倍速 ${widget.speed}x',
-                        onTap: widget.onCycleSpeed,
-                      ),
-                    ],
                   ),
-                ),
-
-                // 中央播放/暂停按钮
-                Center(
-                  child: InkWell(
-                    onTap: widget.onTogglePlay,
-                    customBorder: const CircleBorder(),
-                    child: Container(
-                      width: widget.fullscreen ? 62 : 52,
-                      height: widget.fullscreen ? 62 : 52,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.black.withOpacity(0.45),
-                        border: Border.all(
-                          color: Colors.white.withOpacity(0.35),
-                        ),
-                      ),
-                      child: Icon(
-                        widget.isPlaying
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        color: Colors.white,
-                        size: widget.fullscreen ? 36 : 30,
-                      ),
-                    ),
-                  ),
-                ),
-
-                // 底部进度条、时间与全屏切换按钮
-                Positioned(
-                  left: 10,
-                  right: 10,
-                  bottom: 6,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          trackHeight: 3,
-                          thumbShape: const RoundSliderThumbShape(
-                            enabledThumbRadius: 6,
-                          ),
-                          overlayShape: const RoundSliderOverlayShape(
-                            overlayRadius: 12,
-                          ),
-                          activeTrackColor: AppColors.primary,
-                          inactiveTrackColor: Colors.white.withOpacity(0.3),
-                          thumbColor: Colors.white,
-                        ),
-                        child: Slider(
-                          value: widget.progress,
-                          onChanged: widget.onSeek,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Row(
-                          children: <Widget>[
-                            Text(
-                              '${Formatters.duration(widget.currentSeconds)} / ${Formatters.duration(widget.totalSeconds)}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontFeatures: <FontFeature>[
-                                  FontFeature.tabularFigures(),
+                AnimatedOpacity(
+                  opacity: _visible ? 1 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: IgnorePointer(
+                    ignoring: !_visible,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        const IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0x42000000),
+                                  Colors.transparent,
+                                  Color(0xD9000000),
+                                ],
+                                stops: [
+                                  0,
+                                  .48,
+                                  1,
                                 ],
                               ),
                             ),
-                            const Spacer(),
-                            Text(
-                              widget.vid,
-                              style: TextStyle(
-                                color: Colors.white.withOpacity(0.75),
-                                fontSize: 11,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            IconButton(
-                              tooltip: widget.fullscreen ? '退出全屏' : '全屏播放',
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(
-                                minWidth: 32,
-                                minHeight: 32,
-                              ),
-                              icon: Icon(
-                                widget.fullscreen
-                                    ? Icons.fullscreen_exit_rounded
-                                    : Icons.fullscreen_rounded,
-                                color: Colors.white,
-                                size: 24,
-                              ),
-                              onPressed: widget.onToggleFullscreen,
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                        if (widget.showBack)
+                          Positioned(
+                            left: 4,
+                            top: 2,
+                            right: widget.preview ? 110 : 8,
+                            child: Row(
+                              children: [
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Colors.white,
+                                    backgroundColor: Colors.black38,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    minimumSize: const Size(0, 34),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.arrow_back_ios_new_rounded,
+                                    size: 14,
+                                  ),
+                                  label: Text(
+                                    widget.fullscreen ? '退出全屏' : '返回',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  onPressed: widget.onBack,
+                                ),
+                                if (widget.fullscreen)
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(left: 12),
+                                      child: Text(
+                                        widget.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        if (_ready &&
+                            !buffering &&
+                            !widget.isPlaying &&
+                            _drag == null)
+                          Center(
+                            child: IconButton.filled(
+                              tooltip: '播放',
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.black54,
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 38,
+                              ),
+                              onPressed: _toggle,
+                            ),
+                          ),
+                        if (_drag != null)
+                          Center(
+                            child: _PlayerBadge(
+                              label: time,
+                              icon: Icons.schedule_rounded,
+                            ),
+                          ),
+                        if (_ready)
+                          Positioned(
+                            left: 8,
+                            right: 8,
+                            bottom: 0,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    trackHeight: _drag == null ? 3 : 5,
+                                    thumbShape: const RoundSliderThumbShape(
+                                      enabledThumbRadius: 6,
+                                    ),
+                                    overlayShape: const RoundSliderOverlayShape(
+                                      overlayRadius: 14,
+                                    ),
+                                    activeTrackColor: AppColors.primary,
+                                    inactiveTrackColor: Colors.white30,
+                                    thumbColor: Colors.white,
+                                  ),
+                                  child: Slider(
+                                    value: _drag ?? widget.progress,
+                                    semanticFormatterCallback: (r) =>
+                                        Formatters.duration(
+                                      (widget.totalSeconds * r).round(),
+                                    ),
+                                    onChangeStart: (v) {
+                                      _hideTimer?.cancel();
+                                      setState(() => _drag = v);
+                                    },
+                                    onChanged: (v) => setState(() => _drag = v),
+                                    onChangeEnd: (v) {
+                                      setState(() => _drag = null);
+                                      widget.onSeek(v);
+                                      _scheduleHide();
+                                    },
+                                  ),
+                                ),
+                                Row(
+                                  children: [
+                                    IconButton(
+                                      tooltip: widget.isPlaying ? '暂停' : '播放视频',
+                                      color: Colors.white,
+                                      icon: Icon(
+                                        widget.isPlaying
+                                            ? Icons.pause_rounded
+                                            : Icons.play_arrow_rounded,
+                                      ),
+                                      onPressed: _toggle,
+                                    ),
+                                    Expanded(
+                                      child: Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            time,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                              fontFeatures: [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    PopupMenuButton<double>(
+                                      tooltip: '播放速度',
+                                      initialValue: widget.speed,
+                                      onOpened: () {
+                                        _menuOpen = true;
+                                        _hideTimer?.cancel();
+                                      },
+                                      onCanceled: () {
+                                        _menuOpen = false;
+                                        _reveal();
+                                      },
+                                      onSelected: (v) {
+                                        _menuOpen = false;
+                                        widget.onSpeed(v);
+                                        _reveal();
+                                      },
+                                      itemBuilder: (_) => [
+                                        for (final speed in [
+                                          2.0,
+                                          1.5,
+                                          1.25,
+                                          1.0,
+                                          .75,
+                                          .5,
+                                        ])
+                                          CheckedPopupMenuItem(
+                                            value: speed,
+                                            checked: speed == widget.speed,
+                                            child: Text(_speedLabel(speed)),
+                                          ),
+                                      ],
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 12,
+                                        ),
+                                        child: Text(
+                                          '倍速 ${_speedLabel(widget.speed)}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip:
+                                          widget.fullscreen ? '退出全屏' : '全屏播放',
+                                      color: Colors.white,
+                                      icon: Icon(
+                                        widget.fullscreen
+                                            ? Icons.fullscreen_exit_rounded
+                                            : Icons.fullscreen_rounded,
+                                      ),
+                                      onPressed: widget.onToggleFullscreen,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
 
-class _OverlayChip extends StatelessWidget {
-  const _OverlayChip({
-    required this.label,
-    required this.onTap,
-    this.icon,
-  });
-
+class _PlayerBadge extends StatelessWidget {
+  const _PlayerBadge({required this.label, required this.icon});
   final String label;
-  final VoidCallback onTap;
-  final IconData? icon;
-
+  final IconData icon;
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withOpacity(0.52),
-      shape: StadiumBorder(
-        side: BorderSide(color: Colors.white.withOpacity(0.18)),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black54,
+        borderRadius: BorderRadius.circular(20),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (icon != null) ...<Widget>[
-                Icon(icon, size: 13, color: Colors.white),
-                const SizedBox(width: 4),
-              ],
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: Colors.white, size: 14),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

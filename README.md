@@ -1,6 +1,6 @@
 # Bili-Flutter
 
-基于 `https://api.devio.org/uapi/swagger-ui.html`（**FlutterBili 12 个业务接口 + Account 3 个认证接口**）构建的规范化 Flutter 客户端项目。
+基于 `https://api.devio.org/uapi/swagger-ui.html`构建的规范化 Flutter 客户端项目。
 
 **[打包操作手册](docs/打包操作手册.md)** · [GitHub 云端打包与下载](docs/打包操作手册.md#github-actions) · [Android 签名](docs/打包操作手册.md#signing) · [macOS 安装](docs/打包操作手册.md#macos) · [版本发布](docs/打包操作手册.md#release) · [故障排查](docs/打包操作手册.md#troubleshooting)
 
@@ -11,10 +11,10 @@ lib/
 ├── main.dart                     # 应用入口与 SharedPreferences 初始化
 ├── app.dart                      # MultiProvider 依赖注入与 MaterialApp.router
 ├── router/
-│   └── app_router.dart           # GoRouter 声明式路由（4 Tab Shell + 详情/通知/登录/注册）
+│   └── app_router.dart           # GoRouter 声明式路由（4 Tab Shell + 详情/登录/注册）
 ├── core/
 │   ├── config/app_config.dart    # 编译期环境变量配置（--dart-define）
-│   ├── constants/api_endpoints.dart # 全部 15 个 Swagger 路径常量
+│   ├── constants/api_endpoints.dart # 视频与账号接口路径常量
 │   ├── network/                  # Dio 封装、拦截器、统一异常、Mock 降级数据源
 │   ├── storage/                  # LocalStorage（boarding-pass / 用户名 / 深浅色主题）
 │   ├── theme/                    # Material 3 浅色/深色主题与 ThemeController
@@ -22,19 +22,18 @@ lib/
 │   └── widgets/                  # 通用网络图、视频卡片、骨架屏、触底加载与状态页
 ├── data/
 │   ├── models/                   # 不可变业务数据模型
-│   └── repositories/             # 严格对齐 15 个 Swagger 接口的数据仓库
+│   └── repositories/             # 视频与账号数据仓库
 └── features/
     ├── auth/                     # 登录页、注册页、小电视捂眼动画与 AuthController
     ├── shell/                    # 底部 4-Tab 导航壳
     ├── home/                     # 首页分类 Tab、推荐轮播 Banner、下拉刷新与触底自动分页
     ├── ranking/                  # 排行榜（最热 like / 最新 pubdate / 收藏 favorite）
     ├── favorite/                 # 我的收藏（含未登录鉴权拦截与取消收藏）
-    ├── profile/                  # 个人中心（5项统计、通知横幅、课程、增值服务、深色模式）
-    ├── video_detail/             # 视频详情（16:9 播放器/倍速/拖拽、点赞/收藏、相关推荐）
-    └── notice/                   # 通知中心（Banner 通知 + 分页通知列表）
+    ├── profile/                  # 个人中心（账号、5 项统计、收藏与深色模式）
+    └── video_detail/             # 视频详情（16:9 播放器/倍速/拖拽、点赞/收藏、相关推荐）
 ```
 
-## 接口覆盖清单 (15 / 15)
+## 应用接口清单
 
 | Method | Path (`/uapi`) | Repository | 页面 |
 | --- | --- | --- | --- |
@@ -46,8 +45,6 @@ lib/
 | `GET` | `/fa/favorites` | `VideoRepository` | 收藏页 |
 | `GET` | `/fa/ranking` | `RankingRepository` | 排行榜 |
 | `GET` | `/fa/profile` | `ProfileRepository` | 我的 |
-| `GET` | `/notice` | `NoticeRepository` | 通知中心 |
-| `GET` | `/notice/banner` | `NoticeRepository` | 通知中心 / 个人中心 |
 | `POST` | `/user/login` | `AccountRepository` | 登录页 |
 | `POST` | `/user/registration` | `AccountRepository` | 注册页 |
 | `POST` | `/user/logout` | `AccountRepository` | 我的 |

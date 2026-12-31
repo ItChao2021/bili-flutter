@@ -1,8 +1,8 @@
-/// Typed constants for all 15 Swagger endpoints (12 FlutterBili + 3 Account).
+/// Typed constants for the video and account endpoints.
 ///
 /// Base URL: `https://api.devio.org/uapi`
 abstract final class ApiEndpoints {
-  // ---- FlutterBili (12 endpoints) ----
+  // ---- FlutterBili ----
 
   /// GET `/fa/home/{categoryName}`
   static String home(String categoryName) =>
@@ -31,12 +31,6 @@ abstract final class ApiEndpoints {
 
   /// GET `/fa/profile`
   static const String profile = '/fa/profile';
-
-  /// GET `/notice`
-  static const String notice = '/notice';
-
-  /// GET `/notice/banner`
-  static const String noticeBanner = '/notice/banner';
 
   // ---- Account (3 endpoints) ----
 

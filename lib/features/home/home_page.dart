@@ -7,11 +7,14 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../core/utils/responsive.dart';
+import '../../core/widgets/app_logo.dart';
+import '../../core/widgets/section_heading.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../../core/widgets/state_views.dart';
 import '../auth/auth_controller.dart';
 import 'home_controller.dart';
 import 'widgets/home_category_tab_view.dart';
+import 'widgets/video_search.dart';
 
 /// 首页主界面：顶部品牌导航栏 + 动态分类 TabBar + 各频道独立滚动列表。
 class HomePage extends StatefulWidget {
@@ -64,10 +67,9 @@ class _HomePageState extends State<HomePage> {
 
     final categories = controller.categories;
     final isDesktop = Responsive.isDesktop(context);
-    final tabBar = TabBar(
-      isScrollable: true,
-      tabAlignment: TabAlignment.start,
-      tabs: categories.map((c) => Tab(text: c.name)).toList(),
+    final tabBar = ChannelTabs(
+      labels: categories.map((c) => c.name).toList(),
+      inset: isDesktop ? 0 : 12,
     );
 
     // 使用 categories.length 作为 Key，确保分类数动态变化时安全重建 TabController
@@ -75,18 +77,35 @@ class _HomePageState extends State<HomePage> {
       key: ValueKey<int>(categories.length),
       length: categories.length,
       child: Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
         appBar: isDesktop
             ? AppBar(
                 centerTitle: false,
                 automaticallyImplyLeading: false,
-                titleSpacing: 16,
+                titleSpacing: 22,
                 title: tabBar,
+                toolbarHeight: 60,
                 actions: <Widget>[
-                  IconButton(
-                    tooltip: '刷新当前频道',
-                    icon: const Icon(Icons.refresh_rounded, size: 20),
-                    onPressed: controller.initialize,
-                  ),
+                  const Center(child: VideoSearchButton()),
+                  Builder(
+                      builder: (ctx) => IconButton(
+                            tooltip: '刷新当前频道',
+                            icon: const Icon(Icons.refresh_rounded, size: 20),
+                            onPressed: () async {
+                              final category =
+                                  categories[DefaultTabController.of(ctx).index]
+                                      .name;
+                              await controller.refreshCategory(category);
+                              if (!ctx.mounted) return;
+                              final error =
+                                  controller.feedFor(category).errorMessage;
+                              ScaffoldMessenger.of(ctx)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(SnackBar(
+                                    content: Text(error ?? '已刷新「$category」'),
+                                    duration: const Duration(seconds: 2)));
+                            },
+                          )),
                   const SizedBox(width: 12),
                 ],
               )
@@ -115,59 +134,38 @@ class _HomePageState extends State<HomePage> {
   }) {
     return AppBar(
       centerTitle: false,
-      titleSpacing: 14,
+      titleSpacing: 16,
+      toolbarHeight: 56,
       title: Row(
         children: <Widget>[
-          GestureDetector(
-            onTap: () => context.go('/profile'),
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: <Color>[AppColors.primary, Color(0xFFFF9A9E)],
-                ),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                auth.isLoggedIn ? 'FL' : '登',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+          const AppLogo(size: 34),
+          const SizedBox(width: 9),
+          if (MediaQuery.sizeOf(context).width >= 370)
+            SizedBox(
+              width: 72,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'bilibili',
+                  style: Theme.of(context).textTheme.titleLarge!.copyWith(
+                        color: AppColors.primary,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -1.1,
+                      ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          const Text(
-            'bilibili',
-            style: TextStyle(
-              color: AppColors.primary,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.primarySoftDark
-                  : AppColors.primarySoftLight,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Text(
-              'Flutter',
-              style: TextStyle(
-                color: AppColors.primary,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
+          const SizedBox(width: 8),
+          Expanded(
+              flex: 2,
+              child: Align(
+                  alignment: Alignment.centerRight,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: const SizedBox(
+                        width: double.infinity, child: VideoSearchButton()),
+                  ))),
         ],
       ),
       actions: <Widget>[
@@ -179,9 +177,21 @@ class _HomePageState extends State<HomePage> {
           onPressed: () => theme.toggleDarkMode(context),
         ),
         IconButton(
-          tooltip: '通知中心',
-          icon: const Icon(Icons.notifications_none_rounded),
-          onPressed: () => context.push('/notice'),
+          tooltip: '个人中心',
+          onPressed: () => context.go('/profile'),
+          padding: EdgeInsets.zero,
+          icon: CircleAvatar(
+            radius: 17,
+            backgroundColor:
+                isDark ? AppColors.primarySoftDark : AppColors.primarySoftLight,
+            child: Icon(
+              auth.isLoggedIn
+                  ? Icons.person_rounded
+                  : Icons.person_outline_rounded,
+              color: isDark ? AppColors.primaryLight : AppColors.primaryInk,
+              size: 21,
+            ),
+          ),
         ),
         const SizedBox(width: 4),
       ],

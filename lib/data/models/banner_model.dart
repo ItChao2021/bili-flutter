@@ -1,6 +1,6 @@
 import '../../core/utils/json_parser.dart';
 
-/// Banner item returned by Home (Recommended), Profile, and Notice Banner APIs.
+/// Banner item returned by the home feed.
 class BannerModel {
   const BannerModel({
     required this.id,

@@ -5,11 +5,12 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../core/utils/responsive.dart';
+import '../../core/widgets/app_logo.dart';
 import '../auth/auth_controller.dart';
 
 /// 响应式主导航壳层：
 /// - 手机窄屏（< 840px）：底部 4-Tab [BottomNavigationBar]；
-/// - 电脑宽屏（>= 840px）：左侧桌面侧边导航栏（含品牌标识、4 主频道、通知、深浅色与账号入口）。
+/// - 电脑宽屏（>= 840px）：左侧桌面侧边导航栏（含品牌标识、4 主频道、深浅色与账号入口）。
 class MainShellPage extends StatelessWidget {
   const MainShellPage({
     super.key,
@@ -86,7 +87,15 @@ class MainShellPage extends StatelessWidget {
               .map(
                 (item) => BottomNavigationBarItem(
                   icon: Icon(item.icon),
-                  activeIcon: Icon(item.activeIcon),
+                  activeIcon: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: context.accentSurface,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(item.activeIcon, size: 22),
+                  ),
                   label: item.label,
                 ),
               )
@@ -114,191 +123,181 @@ class _DesktopSidebar extends StatelessWidget {
     final surface = Theme.of(context).colorScheme.surface;
     final muted =
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final subtle =
-        isDark ? AppColors.darkTextSubtle : AppColors.lightTextSubtle;
+    final accent = isDark ? AppColors.primaryLight : AppColors.primaryInk;
     final activeBg =
         isDark ? AppColors.primarySoftDark : AppColors.primarySoftLight;
     final inputBg = isDark ? AppColors.darkInput : AppColors.lightInput;
 
     return Container(
-      width: 204,
+      width: MediaQuery.sizeOf(context).width >= 1120 ? 196 : 172,
       color: surface,
       padding: const EdgeInsets.fromLTRB(12, 18, 12, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          // 品牌标识区
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => onSelect(0),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.live_tv_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        const Text(
-                          'bilibili',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            height: 1.1,
-                          ),
-                        ),
-                        Text(
-                          'Flutter Desktop',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: subtle),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          // 4 个主频道导航项
-          ...List<Widget>.generate(MainShellPage._destinations.length, (index) {
-            final item = MainShellPage._destinations[index];
-            final active = index == currentIndex;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Material(
-                color: active ? activeBg : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-                child: InkWell(
+      child: CustomScrollView(
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // 品牌标识区
+                InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () => onSelect(index),
+                  onTap: () => onSelect(0),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 11,
-                    ),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     child: Row(
                       children: <Widget>[
-                        Icon(
-                          active ? item.activeIcon : item.icon,
-                          size: 20,
-                          color: active ? AppColors.primary : muted,
-                        ),
-                        const SizedBox(width: 12),
+                        const AppLogo(size: 36),
+                        const SizedBox(width: 10),
                         Expanded(
-                          child: Text(
-                            item.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight:
-                                  active ? FontWeight.w700 : FontWeight.w500,
-                              color: active ? AppColors.primary : muted,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              const Text(
+                                'bilibili',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppColors.primary,
+                                  fontSize: 22,
+                                  letterSpacing: -0.8,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.1,
+                                ),
+                              ),
+                              Text(
+                                'Flutter Desktop',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11, color: muted),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
-              ),
-            );
-          }),
+                const SizedBox(height: 26),
 
-          const Spacer(),
-          const Divider(height: 20),
-
-          // 通知入口
-          _SidebarActionTile(
-            icon: Icons.notifications_none_rounded,
-            label: '通知中心',
-            color: muted,
-            onTap: () => context.push('/notice'),
-          ),
-          const SizedBox(height: 4),
-
-          // 深浅色主题切换
-          _SidebarActionTile(
-            icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-            label: isDark ? '切换浅色模式' : '切换深色模式',
-            color: muted,
-            onTap: () => theme.toggleDarkMode(context),
-          ),
-          const SizedBox(height: 10),
-
-          // 底部账号信息卡
-          Material(
-            color: inputBg,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                if (auth.isLoggedIn) {
-                  onSelect(3);
-                } else {
-                  context.push('/login');
-                }
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Row(
-                  children: <Widget>[
-                    CircleAvatar(
-                      radius: 15,
-                      backgroundColor: AppColors.primary,
-                      child: Text(
-                        auth.isLoggedIn ? 'FL' : '登',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                // 4 个主频道导航项
+                ...List<Widget>.generate(MainShellPage._destinations.length,
+                    (index) {
+                  final item = MainShellPage._destinations[index];
+                  final active = index == currentIndex;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Material(
+                      color: active ? activeBg : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => onSelect(index),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(
+                                active ? item.activeIcon : item.icon,
+                                size: 22,
+                                color: active ? accent : muted,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: active
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: active ? accent : muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  );
+                }),
+
+                const Spacer(),
+                Divider(height: 20, color: Theme.of(context).dividerColor),
+
+                // 深浅色主题切换
+                _SidebarActionTile(
+                  icon: isDark
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                  label: isDark ? '切换浅色模式' : '切换深色模式',
+                  color: muted,
+                  onTap: () => theme.toggleDarkMode(context),
+                ),
+                const SizedBox(height: 10),
+
+                // 底部账号信息卡
+                Material(
+                  color: auth.isLoggedIn ? inputBg : activeBg,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      if (auth.isLoggedIn) {
+                        onSelect(3);
+                      } else {
+                        context.push('/login');
+                      }
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Row(
                         children: <Widget>[
-                          Text(
-                            auth.isLoggedIn ? auth.userName : '点击登录',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                          CircleAvatar(
+                            radius: 15,
+                            backgroundColor: AppColors.primaryInk,
+                            child: Icon(
+                              auth.isLoggedIn
+                                  ? Icons.person_rounded
+                                  : Icons.person_outline_rounded,
+                              size: 20,
+                              color: Colors.white,
                             ),
                           ),
-                          Text(
-                            auth.isLoggedIn ? '查看个人中心' : '同步收藏与点赞',
-                            style: TextStyle(fontSize: 11, color: subtle),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  auth.isLoggedIn ? auth.userName : '点击登录',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  auth.isLoggedIn ? '查看个人中心' : '同步收藏与点赞',
+                                  style: TextStyle(fontSize: 11, color: muted),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/responsive.dart';
@@ -11,7 +10,6 @@ import '../../../core/widgets/load_more_footer.dart';
 import '../../../core/widgets/skeleton_widgets.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/video_card.dart';
-import '../../../data/models/banner_model.dart';
 import '../home_controller.dart';
 import 'home_banner_carousel.dart';
 
@@ -68,23 +66,6 @@ class _HomeCategoryTabViewState extends State<HomeCategoryTabView>
     super.dispose();
   }
 
-  Future<void> _handleBannerTap(BannerModel banner) async {
-    if (banner.isVideo && banner.url.isNotEmpty) {
-      unawaited(context.push('/video/${banner.url}'));
-      return;
-    }
-    if (banner.url.startsWith('http')) {
-      final uri = Uri.tryParse(banner.url);
-      if (uri != null) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-        return;
-      }
-    }
-    if (mounted) {
-      unawaited(context.push('/notice'));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -121,37 +102,41 @@ class _HomeCategoryTabViewState extends State<HomeCategoryTabView>
       onRefresh: () => controller.refreshCategory(widget.categoryName),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final columns = Responsive.homeGridColumns(constraints.maxWidth);
-          final isWide = columns > 2;
-          final hPad = isWide ? 20.0 : 12.0;
-          final spacing = isWide ? 14.0 : 10.0;
+          final layout = HomeGridLayout(
+            constraints.maxWidth,
+            MediaQuery.textScalerOf(context),
+          );
+          final hasBanner = isRecommend && controller.banners.isNotEmpty;
 
           return CustomScrollView(
             controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: <Widget>[
-              if (isRecommend && controller.banners.isNotEmpty)
+              if (hasBanner)
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.only(
-                      top: isWide ? 18 : 12,
-                      bottom: isWide ? 6 : 4,
+                    padding: EdgeInsets.fromLTRB(
+                      layout.inset,
+                      layout.spacing,
+                      layout.inset,
+                      0,
                     ),
                     child: HomeBannerCarousel(
                       banners: controller.banners,
-                      onBannerTap: _handleBannerTap,
+                      onBannerTap: (banner) =>
+                          context.push('/video/${banner.url}'),
                     ),
                   ),
                 ),
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 4),
+                padding: EdgeInsets.fromLTRB(
+                  layout.inset,
+                  layout.spacing + (hasBanner ? 6 : 0),
+                  layout.inset,
+                  4,
+                ),
                 sliver: SliverGrid(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: spacing,
-                    mainAxisSpacing: spacing,
-                    childAspectRatio: isWide ? 0.92 : 0.86,
-                  ),
+                  gridDelegate: layout.delegate,
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
                       final video = feed.videos[index];
@@ -167,6 +152,7 @@ class _HomeCategoryTabViewState extends State<HomeCategoryTabView>
               ),
               SliverToBoxAdapter(
                 child: LoadMoreFooter(
+                  onLoadMore: () => controller.loadMore(widget.categoryName),
                   isLoading: feed.isLoadingMore,
                   hasMore: feed.hasMore,
                   itemCount: feed.videos.length,

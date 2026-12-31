@@ -6,7 +6,7 @@ import 'app_colors.dart';
 abstract final class AppTheme {
   static ThemeData get light {
     const colorScheme = ColorScheme.light(
-      primary: AppColors.primary,
+      primary: AppColors.primaryInk,
       onPrimary: Colors.white,
       secondary: AppColors.primaryLight,
       onSecondary: Colors.white,
@@ -43,7 +43,7 @@ abstract final class AppTheme {
         backgroundColor: AppColors.lightSurface,
         foregroundColor: AppColors.lightTextPrimary,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
         centerTitle: true,
         titleTextStyle: TextStyle(
           color: AppColors.lightTextPrimary,
@@ -74,7 +74,7 @@ abstract final class AppTheme {
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.lightSurface,
-        selectedItemColor: AppColors.primary,
+        selectedItemColor: AppColors.primaryInk,
         unselectedItemColor: AppColors.lightTextSecondary,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
@@ -84,28 +84,20 @@ abstract final class AppTheme {
         ),
         unselectedLabelStyle: TextStyle(fontSize: 12),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.lightInput,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-        ),
+      inputDecorationTheme: _inputs(
+        colorScheme,
+        AppColors.lightInput,
+        AppColors.lightTextSecondary,
       ),
+      filledButtonTheme: _buttons,
+      dividerTheme:
+          const DividerThemeData(color: AppColors.lightBorder, thickness: 1),
     );
   }
 
   static ThemeData get dark {
     const colorScheme = ColorScheme.dark(
-      primary: AppColors.primary,
+      primary: AppColors.primaryLight,
       onPrimary: Colors.white,
       secondary: AppColors.primaryLight,
       onSecondary: Colors.white,
@@ -142,7 +134,7 @@ abstract final class AppTheme {
         backgroundColor: AppColors.darkSurface,
         foregroundColor: AppColors.darkTextPrimary,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
         centerTitle: true,
         titleTextStyle: TextStyle(
           color: AppColors.darkTextPrimary,
@@ -173,7 +165,7 @@ abstract final class AppTheme {
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.darkSurface,
-        selectedItemColor: AppColors.primary,
+        selectedItemColor: AppColors.primaryLight,
         unselectedItemColor: AppColors.darkTextSecondary,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
@@ -183,22 +175,51 @@ abstract final class AppTheme {
         ),
         unselectedLabelStyle: TextStyle(fontSize: 12),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.darkInput,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-        ),
+      inputDecorationTheme: _inputs(
+        colorScheme,
+        AppColors.darkInput,
+        AppColors.darkTextSecondary,
       ),
+      filledButtonTheme: _buttons,
+      dividerTheme:
+          const DividerThemeData(color: AppColors.darkBorder, thickness: 1),
+    );
+  }
+
+  static final _buttons = FilledButtonThemeData(
+    style: FilledButton.styleFrom(
+      backgroundColor: AppColors.primaryInk,
+      foregroundColor: Colors.white,
+      minimumSize: const Size(0, 46),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+  );
+
+  static InputDecorationTheme _inputs(
+    ColorScheme scheme,
+    Color fill,
+    Color muted,
+  ) {
+    OutlineInputBorder outline(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    return InputDecorationTheme(
+      filled: true,
+      fillColor: fill,
+      hintStyle: TextStyle(fontSize: 15, color: muted),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      border: outline(scheme.outline),
+      enabledBorder: outline(scheme.outline),
+      focusedBorder: outline(scheme.primary, 1.6),
+      errorBorder: outline(scheme.error),
+      focusedErrorBorder: outline(scheme.error, 1.6),
+      prefixIconColor: MaterialStateColor.resolveWith(
+        (states) =>
+            states.contains(MaterialState.focused) ? scheme.primary : muted,
+      ),
+      suffixIconColor: muted,
     );
   }
 }

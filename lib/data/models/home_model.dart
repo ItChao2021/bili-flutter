@@ -32,6 +32,10 @@ class HomeModel {
   }
 
   final List<BannerModel> bannerList;
+
+  List<BannerModel> get videoBanners => bannerList
+      .where((banner) => banner.isVideo && banner.url.trim().isNotEmpty)
+      .toList();
   final List<CategoryModel> categoryList;
   final List<VideoModel> videoList;
 }

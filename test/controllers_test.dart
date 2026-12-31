@@ -4,11 +4,9 @@ import 'package:bili_flutter/core/network/mock_data_source.dart';
 import 'package:bili_flutter/core/storage/local_storage.dart';
 import 'package:bili_flutter/data/models/ranking_model.dart';
 import 'package:bili_flutter/data/repositories/home_repository.dart';
-import 'package:bili_flutter/data/repositories/notice_repository.dart';
 import 'package:bili_flutter/data/repositories/ranking_repository.dart';
 import 'package:bili_flutter/data/repositories/video_repository.dart';
 import 'package:bili_flutter/features/home/home_controller.dart';
-import 'package:bili_flutter/features/notice/notice_controller.dart';
 import 'package:bili_flutter/features/ranking/ranking_controller.dart';
 import 'package:bili_flutter/features/video_detail/video_detail_controller.dart';
 import 'package:dio/dio.dart';
@@ -107,8 +105,7 @@ void main() {
     controller.dispose();
   });
 
-  test('RankingController & NoticeController load and paginate cleanly',
-      () async {
+  test('RankingController loads and paginates cleanly', () async {
     final rankingRepo = RankingRepository(
       apiClient: apiClient,
       mockDataSource: mockDataSource,
@@ -125,18 +122,5 @@ void main() {
       greaterThan(firstPageCount),
     );
     rankingController.dispose();
-
-    final noticeRepo = NoticeRepository(
-      apiClient: apiClient,
-      mockDataSource: mockDataSource,
-    );
-    final noticeController = NoticeController(noticeRepo);
-    await noticeController.refresh();
-    expect(noticeController.bannerNotices, isNotEmpty);
-    expect(noticeController.notices, isNotEmpty);
-    final noticeCount = noticeController.notices.length;
-    await noticeController.loadMore();
-    expect(noticeController.notices.length, greaterThan(noticeCount));
-    noticeController.dispose();
   });
 }

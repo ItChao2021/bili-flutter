@@ -24,8 +24,25 @@ class FavoriteController extends SafeChangeNotifier {
   bool get needLogin => _needLogin;
   String? get errorMessage => _errorMessage;
 
+  int _generation = 0;
+  void clear() {
+    _generation++;
+    _videos = const [];
+    _errorMessage = null;
+    _isLoading = _isLoadingMore = false;
+    _needLogin = true;
+    notifyListeners();
+  }
+
+  Future<void> restoreFavorite(String vid) async {
+    await _repository.toggleFavorite(vid, favorited: true);
+    await refresh();
+  }
+
   /// Reloads page 1 of the user's favorites, flagging [needLogin] on HTTP 401.
   Future<void> refresh() async {
+    final generation = ++_generation;
+    _isLoadingMore = false;
     _isLoading = _videos.isEmpty;
     _needLogin = false;
     _errorMessage = null;
@@ -33,17 +50,21 @@ class FavoriteController extends SafeChangeNotifier {
 
     try {
       final result = await _repository.fetchFavorites(pageIndex: 1);
+      if (generation != _generation) return;
       _videos = result.list;
       _pageIndex = 1;
       _hasMore = result.list.length < result.total;
     } on NeedLoginException {
+      if (generation != _generation) return;
       _videos = const <VideoModel>[];
       _needLogin = true;
     } on ApiException catch (e) {
-      _errorMessage = e.message;
+      if (generation == _generation) _errorMessage = e.message;
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (generation == _generation) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -53,9 +74,11 @@ class FavoriteController extends SafeChangeNotifier {
     _isLoadingMore = true;
     notifyListeners();
 
+    final generation = _generation;
     final nextPage = _pageIndex + 1;
     try {
       final result = await _repository.fetchFavorites(pageIndex: nextPage);
+      if (generation != _generation) return;
       final existing = _videos.map((v) => v.vid).toSet();
       final unique =
           result.list.where((v) => !existing.contains(v.vid)).toList();
@@ -65,8 +88,10 @@ class FavoriteController extends SafeChangeNotifier {
     } on ApiException {
       // Ignore transient pagination error and keep current items visible.
     } finally {
-      _isLoadingMore = false;
-      notifyListeners();
+      if (generation == _generation) {
+        _isLoadingMore = false;
+        notifyListeners();
+      }
     }
   }
 

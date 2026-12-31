@@ -17,18 +17,32 @@ class ProfileController extends SafeChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
+  int _request = 0;
+
+  void clear() {
+    _request++;
+    _profile = null;
+    _errorMessage = null;
+    _isLoading = false;
+    notifyListeners();
+  }
+
   Future<void> refresh() async {
+    final request = ++_request;
     _isLoading = _profile == null;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      _profile = await _repository.fetchProfile();
+      final profile = await _repository.fetchProfile();
+      if (request == _request) _profile = profile;
     } on ApiException catch (e) {
-      _errorMessage = e.message;
+      if (request == _request) _errorMessage = e.message;
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (request == _request) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 }

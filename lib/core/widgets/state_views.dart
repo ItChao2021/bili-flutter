@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'cloud_scene.dart';
 
 /// 通用空态、网络错误与未登录引导占位视图。
 class StatePlaceholderView extends StatelessWidget {
@@ -26,51 +27,61 @@ class StatePlaceholderView extends StatelessWidget {
         isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.primarySoftDark
-                    : AppColors.primarySoftLight,
-                shape: BoxShape.circle,
+            ClipOval(
+              child: SizedBox.square(
+                dimension: 112,
+                child: CloudScene(
+                  child: Center(
+                    child: Icon(
+                      icon,
+                      size: 52,
+                      color: Colors.white,
+                      shadows: const [
+                        Shadow(
+                          color: Color(0x400E1434),
+                          blurRadius: 10,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              child: Icon(icon, size: 28, color: AppColors.primary),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 22),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: secondary, height: 1.4),
+              style: TextStyle(fontSize: 14, color: secondary, height: 1.4),
             ),
             if (actionLabel != null && onAction != null) ...<Widget>[
-              const SizedBox(height: 18),
+              const SizedBox(height: 24),
               FilledButton(
                 onPressed: onAction,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: AppColors.primaryInk,
                   foregroundColor: Colors.white,
-                  shape: const StadiumBorder(),
+                  minimumSize: const Size(160, 48),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,
-                    vertical: 10,
+                    vertical: 14,
                   ),
                 ),
                 child: Text(
                   actionLabel!,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

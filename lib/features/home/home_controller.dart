@@ -67,6 +67,21 @@ class HomeController extends SafeChangeNotifier {
   CategoryFeedState feedFor(String categoryName) =>
       _feeds[categoryName] ?? const CategoryFeedState();
 
+  List<VideoModel> search(String query) {
+    final words = query.trim().toLowerCase().split(RegExp(r'\s+'));
+    final seen = <String>{};
+    return [
+      for (final feed in _feeds.values)
+        for (final video in feed.videos)
+          if (seen.add(video.vid) &&
+              words.every(
+                  '${video.title} ${video.owner.name} ${video.tname} ${video.vid}'
+                      .toLowerCase()
+                      .contains))
+            video,
+    ];
+  }
+
   /// Loads the initial Recommended feed, banner list, and dynamic category tabs.
   Future<void> initialize() async {
     if (_isBootstrapping) return;
@@ -86,7 +101,7 @@ class HomeController extends SafeChangeNotifier {
                 ...home.categoryList,
               ];
       }
-      _banners = home.bannerList;
+      _banners = home.videoBanners;
       _feeds[recommendCategory] = CategoryFeedState(
         videos: home.videoList,
         pageIndex: 1,
@@ -102,6 +117,7 @@ class HomeController extends SafeChangeNotifier {
 
   /// Lazily loads a category tab on first visit without refetching cached data.
   Future<void> ensureCategoryLoaded(String categoryName) async {
+    if (categoryName == recommendCategory && _isBootstrapping) return;
     final current = _feeds[categoryName];
     if (current != null &&
         (current.videos.isNotEmpty || current.isInitialLoading)) {
@@ -122,7 +138,7 @@ class HomeController extends SafeChangeNotifier {
     try {
       final home = await _repository.fetchHome(categoryName, pageIndex: 1);
       if (categoryName == recommendCategory) {
-        if (home.bannerList.isNotEmpty) _banners = home.bannerList;
+        _banners = home.videoBanners;
         if (home.categoryList.isNotEmpty) _categories = home.categoryList;
       }
       _feeds[categoryName] = CategoryFeedState(

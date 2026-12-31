@@ -6,8 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/utils/responsive.dart';
 import '../../core/widgets/load_more_footer.dart';
+import '../../core/widgets/section_heading.dart';
 import '../../core/widgets/skeleton_widgets.dart';
 import '../../core/widgets/state_views.dart';
 import '../../core/widgets/video_card.dart';
@@ -54,6 +54,18 @@ class _FavoritePageState extends State<FavoritePage> {
     super.dispose();
   }
 
+  Future<void> _undoRemove(String vid) async {
+    if (!mounted || !context.read<AuthController>().isLoggedIn) return;
+    try {
+      await context.read<FavoriteController>().restoreFavorite(vid);
+      if (mounted) unawaited(context.read<ProfileController>().refresh());
+    } on ApiException catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _removeFavorite(String vid) async {
     try {
       await context.read<FavoriteController>().removeFavorite(vid);
@@ -61,7 +73,13 @@ class _FavoritePageState extends State<FavoritePage> {
       unawaited(context.read<ProfileController>().refresh());
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('已取消收藏')));
+        ..showSnackBar(SnackBar(
+          content: const Text('已取消收藏'),
+          action: SnackBarAction(
+              label: '撤销',
+              textColor: AppColors.primaryLight,
+              onPressed: () => _undoRemove(vid)),
+        ));
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -84,18 +102,27 @@ class _FavoritePageState extends State<FavoritePage> {
     }
 
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        title: Text(
-          auth.isLoggedIn && !controller.needLogin
-              ? '我的收藏 (${controller.videos.length})'
-              : '我的收藏',
+        centerTitle: false,
+        titleSpacing: MediaQuery.sizeOf(context).width >= 600 ? 24 : 16,
+        toolbarHeight: 64,
+        title: SectionHeading(
+          '我的收藏',
+          icon: Icons.star_rounded,
+          count:
+              auth.isLoggedIn && !controller.needLogin && !controller.isLoading
+                  ? controller.videos.length
+                  : null,
         ),
         actions: <Widget>[
-          IconButton(
-            tooltip: '刷新收藏',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: controller.refresh,
-          ),
+          if (auth.isLoggedIn)
+            IconButton(
+              tooltip: '刷新收藏',
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: controller.refresh,
+            ),
+          const SizedBox(width: 10),
         ],
       ),
       body: _buildBody(context, auth, controller),
@@ -111,7 +138,7 @@ class _FavoritePageState extends State<FavoritePage> {
       return StatePlaceholderView(
         icon: Icons.star_rounded,
         title: '登录后查看收藏视频',
-        subtitle: '收藏列表接口需要登录凭证（boarding-pass）',
+        subtitle: '把喜欢的视频留在这里，方便下次再看。',
         actionLabel: '立即登录',
         onAction: () async {
           await context.push('/login');
@@ -147,78 +174,37 @@ class _FavoritePageState extends State<FavoritePage> {
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: controller.refresh,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final columns =
-              Responsive.horizontalListColumns(constraints.maxWidth);
-          final isWide = columns > 1;
-          final pad = isWide ? 20.0 : 12.0;
-
-          Widget buildCard(int index) {
-            final video = controller.videos[index];
-            return VideoListCard(
-              video: video,
-              onTap: () async {
-                await context.push('/video/${video.vid}', extra: video);
-                if (mounted) unawaited(controller.refresh());
-              },
-              trailing: InkWell(
-                onTap: () => _removeFavorite(video.vid),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Theme.of(context).dividerColor),
-                  ),
-                  child: const Text(
-                    '取消收藏',
-                    style: TextStyle(fontSize: 11, color: AppColors.primary),
-                  ),
+      child: CustomScrollView(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          VideoListSliver(
+            itemCount: controller.videos.length,
+            itemBuilder: (context, index) {
+              final video = controller.videos[index];
+              return VideoListCard(
+                video: video,
+                onTap: () async {
+                  await context.push('/video/${video.vid}', extra: video);
+                  if (mounted) unawaited(controller.refresh());
+                },
+                trailing: IconButton(
+                  tooltip: '取消收藏',
+                  onPressed: () => _removeFavorite(video.vid),
+                  icon: Icon(Icons.star_rounded, color: context.accent),
                 ),
-              ),
-            );
-          }
-
-          return CustomScrollView(
-            controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: <Widget>[
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(pad, pad, pad, 8),
-                sliver: isWide
-                    ? SliverGrid(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 14,
-                          mainAxisSpacing: 12,
-                          mainAxisExtent: 108,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (_, index) => buildCard(index),
-                          childCount: controller.videos.length,
-                        ),
-                      )
-                    : SliverList.separated(
-                        itemCount: controller.videos.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (_, index) => buildCard(index),
-                      ),
-              ),
-              SliverToBoxAdapter(
-                child: LoadMoreFooter(
-                  isLoading: controller.isLoadingMore,
-                  hasMore: controller.hasMore,
-                  itemCount: controller.videos.length,
-                ),
-              ),
-            ],
-          );
-        },
+              );
+            },
+          ),
+          SliverToBoxAdapter(
+            child: LoadMoreFooter(
+              onLoadMore: () => controller.loadMore(),
+              isLoading: controller.isLoadingMore,
+              hasMore: controller.hasMore,
+              itemCount: controller.videos.length,
+            ),
+          ),
+        ],
       ),
     );
   }

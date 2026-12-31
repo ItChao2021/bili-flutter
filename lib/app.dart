@@ -10,14 +10,12 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'data/repositories/account_repository.dart';
 import 'data/repositories/home_repository.dart';
-import 'data/repositories/notice_repository.dart';
 import 'data/repositories/profile_repository.dart';
 import 'data/repositories/ranking_repository.dart';
 import 'data/repositories/video_repository.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/favorite/favorite_controller.dart';
 import 'features/home/home_controller.dart';
-import 'features/notice/notice_controller.dart';
 import 'features/profile/profile_controller.dart';
 import 'features/ranking/ranking_controller.dart';
 import 'router/app_router.dart';
@@ -48,7 +46,6 @@ class _BiliAppState extends State<BiliApp> {
   late final VideoRepository _videoRepository;
   late final RankingRepository _rankingRepository;
   late final ProfileRepository _profileRepository;
-  late final NoticeRepository _noticeRepository;
 
   @override
   void initState() {
@@ -58,7 +55,7 @@ class _BiliAppState extends State<BiliApp> {
     _apiClient = widget.apiClient ?? ApiClient(storage: widget.storage);
     _mockDataSource = widget.mockDataSource ?? MockDataSource();
 
-    // 2. 按业务模块组装全部 6 个数据仓库（对应 Swagger 15 个接口）
+    // 2. 按业务模块组装数据仓库
     _accountRepository = AccountRepository(
       apiClient: _apiClient,
       storage: widget.storage,
@@ -81,10 +78,6 @@ class _BiliAppState extends State<BiliApp> {
       mockDataSource: _mockDataSource,
       storage: widget.storage,
     );
-    _noticeRepository = NoticeRepository(
-      apiClient: _apiClient,
-      mockDataSource: _mockDataSource,
-    );
   }
 
   @override
@@ -104,7 +97,6 @@ class _BiliAppState extends State<BiliApp> {
         Provider<VideoRepository>.value(value: _videoRepository),
         Provider<RankingRepository>.value(value: _rankingRepository),
         Provider<ProfileRepository>.value(value: _profileRepository),
-        Provider<NoticeRepository>.value(value: _noticeRepository),
         ChangeNotifierProvider<ThemeController>(
           create: (_) => ThemeController(widget.storage),
         ),
@@ -125,9 +117,6 @@ class _BiliAppState extends State<BiliApp> {
         ),
         ChangeNotifierProvider<ProfileController>(
           create: (_) => ProfileController(_profileRepository),
-        ),
-        ChangeNotifierProvider<NoticeController>(
-          create: (_) => NoticeController(_noticeRepository),
         ),
       ],
       child: Consumer<ThemeController>(

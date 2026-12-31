@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/network/api_exception.dart';
-import '../../core/theme/app_colors.dart';
 import 'auth_controller.dart';
 import 'widgets/auth_scaffold.dart';
 
@@ -17,32 +16,16 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _userController = TextEditingController(text: 'flutter_dev');
-  final _passwordController = TextEditingController(text: '123456');
+  final _userController = TextEditingController();
+  final _passwordController = TextEditingController();
   final _passwordFocus = FocusNode();
 
-  bool _protectPassword = false;
-  bool _showPassword = false;
   bool _agreed = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _passwordFocus.addListener(_onPasswordFocusChanged);
-  }
-
-  /// 监听密码框焦点变化，驱动顶部小电视吉祥物抬爪捂眼/恢复眨眼。
-  void _onPasswordFocusChanged() {
-    if (_protectPassword != _passwordFocus.hasFocus) {
-      setState(() => _protectPassword = _passwordFocus.hasFocus);
-    }
-  }
+  String? _errorMessage;
 
   @override
   void dispose() {
-    _passwordFocus
-      ..removeListener(_onPasswordFocusChanged)
-      ..dispose();
+    _passwordFocus.dispose();
     _userController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -50,10 +33,12 @@ class _LoginPageState extends State<LoginPage> {
 
   /// 校验协议与表单后发起登录请求，成功则返回上一页或进入首页。
   Future<void> _submit() async {
+    if (context.read<AuthController>().isSubmitting) return;
     if (!_agreed) {
-      _showSnackBar('请先勾选同意《用户协议》与《隐私政策》');
+      setState(() => _errorMessage = '请先勾选同意《用户协议》与《隐私政策》');
       return;
     }
+    setState(() => _errorMessage = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final auth = context.read<AuthController>();
@@ -71,7 +56,7 @@ class _LoginPageState extends State<LoginPage> {
       }
     } on ApiException catch (e) {
       if (!mounted) return;
-      _showSnackBar(e.message);
+      setState(() => _errorMessage = e.message);
     }
   }
 
@@ -84,78 +69,24 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final isSubmitting = context.watch<AuthController>().isSubmitting;
-    final muted = Theme.of(context).brightness == Brightness.dark
-        ? AppColors.darkTextSecondary
-        : AppColors.lightTextSecondary;
-
     return AuthScaffold(
       isRegister: false,
       title: '登录 bilibili',
-      subtitle: '登录后同步收藏、点赞与个人中心数据',
-      protectPassword: _protectPassword,
+      subtitle: '欢迎回来，登录后即可同步收藏和点赞。',
+      userController: _userController,
+      passwordController: _passwordController,
+      passwordFocus: _passwordFocus,
       formKey: _formKey,
       agreed: _agreed,
-      onToggleAgreed: () => setState(() => _agreed = !_agreed),
+      errorMessage: _errorMessage,
+      onToggleAgreed: () => setState(() {
+        _agreed = !_agreed;
+        _errorMessage = null;
+      }),
       isSubmitting: isSubmitting,
       submitLabel: '立即登录',
       onSubmit: _submit,
       onSwitchMode: () => context.pushReplacement('/register'),
-      fields: <Widget>[
-        Text(
-          '账号 / 手机号',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: muted,
-          ),
-        ),
-        const SizedBox(height: 6),
-        TextFormField(
-          controller: _userController,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            hintText: '请输入账号或手机号',
-            prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.close_rounded, size: 18),
-              onPressed: _userController.clear,
-            ),
-          ),
-          validator: (v) =>
-              (v == null || v.trim().isEmpty) ? '请输入账号或手机号' : null,
-        ),
-        const SizedBox(height: 14),
-        Text(
-          '密码',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: muted,
-          ),
-        ),
-        const SizedBox(height: 6),
-        TextFormField(
-          controller: _passwordController,
-          focusNode: _passwordFocus,
-          obscureText: !_showPassword,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _submit(),
-          decoration: InputDecoration(
-            hintText: '请输入密码',
-            prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
-            suffixIcon: IconButton(
-              icon: Icon(
-                _showPassword
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 20,
-              ),
-              onPressed: () => setState(() => _showPassword = !_showPassword),
-            ),
-          ),
-          validator: (v) => (v == null || v.isEmpty) ? '请输入密码' : null,
-        ),
-      ],
     );
   }
 }
