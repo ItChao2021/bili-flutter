@@ -2,6 +2,8 @@
 
 基于 `https://api.devio.org/uapi/swagger-ui.html`（**FlutterBili 12 个业务接口 + Account 3 个认证接口**）构建的规范化 Flutter 客户端项目。
 
+**[打包操作手册](docs/打包操作手册.md)** · [GitHub 云端打包与下载](docs/打包操作手册.md#github-actions) · [Android 签名](docs/打包操作手册.md#signing) · [macOS 安装](docs/打包操作手册.md#macos) · [版本发布](docs/打包操作手册.md#release) · [故障排查](docs/打包操作手册.md#troubleshooting)
+
 ## 架构概览
 
 ```text
@@ -67,7 +69,7 @@ flutter run \
   --dart-define=ENABLE_MOCK_FALLBACK=false
 ```
 
-强制纯离线 Mock 模式运行：
+强制业务接口使用 Mock 数据（图片等外部资源仍可能需要网络）：
 
 ```bash
 flutter run --dart-define=USE_MOCK=true
@@ -80,16 +82,10 @@ flutter analyze
 flutter test
 ```
 
-## GitHub Actions 云端自动打包（Android APK + Windows ZIP）
+## GitHub Actions 云端自动打包（Android APK + Windows ZIP + macOS DMG）
 
-项目已内置 [.github/workflows/build.yml](.github/workflows/build.yml)：
+打开 [Build Android, Windows & macOS](https://github.com/ItChao2021/bili-flutter/actions/workflows/build.yml)，点击 **Run workflow**，选择 `main`。体验包保留 `enable_mock_fallback=true` 即可。构建成功后，从该次运行的 **Artifacts** 下载 `bili-flutter-android-apk`、`bili-flutter-windows-x64` 或 `bili-flutter-macos-dmg`。
 
-1. 将代码推送到 GitHub 仓库的 `main` / `master` 分支，或在 GitHub 仓库 `Actions -> Build Android & Windows` 点击 **Run workflow** 手动触发；
-2. 流程会自动执行 `dart format` 检查、`flutter analyze` 和 `flutter test`，通过后并行打包：
-   - **Android**：`bili-flutter-android-apk`（内含 `app-release.apk`）
-   - **Windows x64**：`bili-flutter-windows-x64`（内含 `bili-flutter-windows-x64.zip`，解压后双击 `bili_flutter.exe` 运行）
-3. 如需接入真实线上接口或配置正式 Android 签名，在 GitHub 仓库 `Settings -> Secrets and variables -> Actions` 中添加以下 Secrets（不填则自动打包可体验的演示版）：
-   - `COURSE_FLAG`（可选，默认 `fa`）
-   - `AUTH_TOKEN`（真实接口鉴权 token）
-   - `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`、`ANDROID_STORE_PASSWORD`（可选，Android 正式签名）
-4. 推送 `v*` 标签（如 `git tag v1.0.0 && git push origin v1.0.0`）时，会自动创建 **GitHub Release** 并附上 APK 与 Windows ZIP 安装包。
+Mac 用户解压下载的 ZIP，打开 `bili-flutter-macos.dmg`，将 `bili_flutter.app` 拖到 Applications。当前体验包未使用 Developer ID 签名，也未经过 Apple 公证。
+
+[工作流](.github/workflows/build.yml)也会在推送 `main` / `master` 时打包，推送 `v*` 标签还会创建 GitHub Release。未配置正式签名时，APK 使用调试证书。发布前请核对[接口参数](docs/打包操作手册.md#config)和[签名配置](docs/打包操作手册.md#signing)。
