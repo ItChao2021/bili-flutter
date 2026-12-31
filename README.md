@@ -81,8 +81,10 @@ flutter test
 
 ## GitHub Actions 云端自动打包（Android APK + Windows ZIP + macOS DMG）
 
-打开 [Build Android, Windows & macOS](https://github.com/ItChao2021/bili-flutter/actions/workflows/build.yml)，点击 **Run workflow**，选择 `main`。体验包保留 `enable_mock_fallback=true` 即可。构建成功后，从该次运行的 **Artifacts** 下载 `bili-flutter-android-apk`、`bili-flutter-windows-x64` 或 `bili-flutter-macos-dmg`。
+**[下载最新版本](https://github.com/ItChao2021/bili-flutter/releases/latest)** · [Android APK](https://github.com/ItChao2021/bili-flutter/releases/latest/download/app-release.apk) · [Windows x64 ZIP](https://github.com/ItChao2021/bili-flutter/releases/latest/download/bili-flutter-windows-x64.zip) · [macOS DMG](https://github.com/ItChao2021/bili-flutter/releases/latest/download/bili-flutter-macos.dmg)
 
-Mac 用户解压下载的 ZIP，打开 `bili-flutter-macos.dmg`，将 `bili_flutter.app` 拖到 Applications。当前体验包未使用 Developer ID 签名，也未经过 Apple 公证。
+每次推送到 `main` 后，[工作流](.github/workflows/build.yml)会先检查代码并运行测试。三个平台全部打包成功后，GitHub 自动发布一条 `main-运行编号` 的公开 Release。推送 `v*` 标签仍可发布指定版本。[全部版本](https://github.com/ItChao2021/bili-flutter/releases)保留历史下载。
 
-[工作流](.github/workflows/build.yml)也会在推送 `main` / `master` 时打包，推送 `v*` 标签还会创建 GitHub Release。未配置正式签名时，APK 使用调试证书。发布前请核对[接口参数](docs/打包操作手册.md#config)和[签名配置](docs/打包操作手册.md#signing)。
+只想打体验包时，打开 [Build Android, Windows & macOS](https://github.com/ItChao2021/bili-flutter/actions/workflows/build.yml)，点击 **Run workflow**，选择 `main`，按需保留 `enable_mock_fallback=true`。手动运行分支只上传 **Artifacts**，下载后需先解压外层 ZIP。
+
+Mac 用户打开 DMG，将 `bili_flutter.app` 拖到 Applications。当前体验包未使用 Developer ID 签名，也未经过 Apple 公证。未配置正式签名时，APK 使用调试证书。推送前请核对[接口参数](docs/打包操作手册.md#config)和[签名配置](docs/打包操作手册.md#signing)。
