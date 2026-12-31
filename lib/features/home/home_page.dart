@@ -88,24 +88,26 @@ class _HomePageState extends State<HomePage> {
                 actions: <Widget>[
                   const Center(child: VideoSearchButton()),
                   Builder(
-                      builder: (ctx) => IconButton(
-                            tooltip: '刷新当前频道',
-                            icon: const Icon(Icons.refresh_rounded, size: 20),
-                            onPressed: () async {
-                              final category =
-                                  categories[DefaultTabController.of(ctx).index]
-                                      .name;
-                              await controller.refreshCategory(category);
-                              if (!ctx.mounted) return;
-                              final error =
-                                  controller.feedFor(category).errorMessage;
-                              ScaffoldMessenger.of(ctx)
-                                ..hideCurrentSnackBar()
-                                ..showSnackBar(SnackBar(
-                                    content: Text(error ?? '已刷新「$category」'),
-                                    duration: const Duration(seconds: 2)));
-                            },
-                          )),
+                    builder: (ctx) => IconButton(
+                      tooltip: '刷新当前频道',
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                      onPressed: () async {
+                        final category =
+                            categories[DefaultTabController.of(ctx).index].name;
+                        await controller.refreshCategory(category);
+                        if (!ctx.mounted) return;
+                        final error = controller.feedFor(category).errorMessage;
+                        ScaffoldMessenger.of(ctx)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(error ?? '已刷新「$category」'),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                      },
+                    ),
+                  ),
                   const SizedBox(width: 12),
                 ],
               )
@@ -158,14 +160,18 @@ class _HomePageState extends State<HomePage> {
             ),
           const SizedBox(width: 8),
           Expanded(
-              flex: 2,
-              child: Align(
-                  alignment: Alignment.centerRight,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 320),
-                    child: const SizedBox(
-                        width: double.infinity, child: VideoSearchButton()),
-                  ))),
+            flex: 2,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: const SizedBox(
+                  width: double.infinity,
+                  child: VideoSearchButton(),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
       actions: <Widget>[

@@ -75,9 +75,10 @@ class HomeController extends SafeChangeNotifier {
         for (final video in feed.videos)
           if (seen.add(video.vid) &&
               words.every(
-                  '${video.title} ${video.owner.name} ${video.tname} ${video.vid}'
-                      .toLowerCase()
-                      .contains))
+                '${video.title} ${video.owner.name} ${video.tname} ${video.vid}'
+                    .toLowerCase()
+                    .contains,
+              ))
             video,
     ];
   }

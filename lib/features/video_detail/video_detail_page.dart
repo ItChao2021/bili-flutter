@@ -58,6 +58,16 @@ class _VideoDetailView extends StatefulWidget {
 class _VideoDetailViewState extends State<_VideoDetailView> {
   bool _expandDesc = false;
   bool _acting = false;
+  bool _inLogin = false;
+  Future<void> _signIn() async {
+    setState(() => _inLogin = true);
+    try {
+      await context.push('/login');
+    } finally {
+      if (mounted) setState(() => _inLogin = false);
+    }
+  }
+
   final _playerKey = GlobalKey();
 
   void _navigateBack() {
@@ -77,7 +87,7 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
     try {
       if (!context.read<AuthController>().isLoggedIn) {
         _showToast('登录后将继续$label');
-        await context.push('/login');
+        await _signIn();
         if (!mounted || !context.read<AuthController>().isLoggedIn) return;
         await controller.load();
         if (!mounted) return;
@@ -104,7 +114,7 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
     } on NeedLoginException catch (e) {
       if (!mounted) return;
       _showToast(e.message);
-      await context.push('/login');
+      await _signIn();
       if (mounted) await controller.load();
     } on ApiException catch (e) {
       if (mounted) _showToast(e.message);
@@ -116,7 +126,8 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
   Future<void> _copyVideo(VideoModel video) async {
     try {
       await Clipboard.setData(
-          ClipboardData(text: '${video.title} (${video.vid})'));
+        ClipboardData(text: '${video.title} (${video.vid})'),
+      );
       if (mounted) _showToast('已复制标题和视频编号');
     } catch (_) {
       if (mounted) _showToast('复制失败，请检查剪贴板权限');
@@ -126,7 +137,12 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
   void _showToast(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 2),
+        ),
+      );
   }
 
   @override
@@ -143,6 +159,7 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
     final player = BiliVideoPlayer(
       key: _playerKey,
       showBack: !isSplit,
+      suspended: _inLogin,
       videoUrl: video?.url ?? '',
       coverUrl: video?.cover ?? '',
       vid: controller.vid,
@@ -174,12 +191,14 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
                 builder: (ctx) => AlertDialog(
                   title: const Text('播放快捷键'),
                   content: const Text(
-                      '空格　播放或暂停\n← / →　后退或前进 10 秒\nF　切换全屏\nEsc　退出全屏',
-                      style: TextStyle(height: 2)),
+                    '空格　播放或暂停\n← / →　后退或前进 10 秒\nF　切换全屏\nEsc　退出全屏',
+                    style: TextStyle(height: 2),
+                  ),
                   actions: [
                     TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('知道了'))
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('知道了'),
+                    ),
                   ],
                 ),
               ),
@@ -522,10 +541,16 @@ class _VideoDetailViewState extends State<_VideoDetailView> {
               '评论 ${Formatters.count(video.reply)}',
               style: TextStyle(fontSize: 12, color: muted),
             ),
-            Text('投币 ${Formatters.count(video.coin)}',
-                style: TextStyle(fontSize: 12, color: subtle)),
-            Text('分享 ${Formatters.count(video.share)}',
-                style: TextStyle(fontSize: 12, color: subtle)),
+            if (showDesc || video.desc.isEmpty) ...[
+              Text(
+                '投币 ${Formatters.count(video.coin)}',
+                style: TextStyle(fontSize: 12, color: subtle),
+              ),
+              Text(
+                '分享 ${Formatters.count(video.share)}',
+                style: TextStyle(fontSize: 12, color: subtle),
+              ),
+            ],
             Text(
               Formatters.date(video.pubdate),
               style: TextStyle(fontSize: 12, color: muted),

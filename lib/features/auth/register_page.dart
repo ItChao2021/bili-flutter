@@ -26,7 +26,7 @@ class _RegisterPageState extends State<RegisterPage> {
       TextEditingController(text: AppConfig.courseFlag);
   final _passwordFocus = FocusNode();
 
-  bool _agreed = true;
+  bool _agreed = false;
   String? _errorMessage;
 
   @override
@@ -40,15 +40,15 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  /// 校验协议与表单后提交注册，注册完成后自动登录并进入首页。
+  /// 校验协议与表单后提交注册，注册完成后自动登录并返回原页面。
   Future<void> _submit() async {
     if (context.read<AuthController>().isSubmitting) return;
-    if (!_agreed) {
-      setState(() => _errorMessage = '请先勾选同意《用户协议》与《隐私政策》');
-      return;
-    }
     setState(() => _errorMessage = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!_agreed) {
+      setState(() => _errorMessage = '请先阅读并勾选使用和隐私说明');
+      return;
+    }
 
     final auth = context.read<AuthController>();
     try {
@@ -63,7 +63,11 @@ class _RegisterPageState extends State<RegisterPage> {
       );
       if (!mounted) return;
       _showSnackBar('注册成功，已自动登录');
-      context.go('/home');
+      if (context.canPop()) {
+        context.pop(true);
+      } else {
+        context.go('/home');
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
@@ -82,7 +86,7 @@ class _RegisterPageState extends State<RegisterPage> {
     return AuthScaffold(
       isRegister: true,
       title: '创建账号',
-      subtitle: '填写账号信息和课程凭证，完成注册。',
+      subtitle: '请填写慕课网用户 ID 和购课订单号末四位，课程标识已预填。',
       userController: _userController,
       passwordController: _passwordController,
       passwordFocus: _passwordFocus,

@@ -390,23 +390,30 @@ class _RankBadge extends StatelessWidget {
         color: color,
         borderRadius: BorderRadius.circular(7),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (rank <= 3) ...[
-          const Icon(Icons.emoji_events_rounded, size: 16, color: Colors.white),
-          const SizedBox(width: 3),
-        ],
-        Text(
-          rank.toString().padLeft(2, '0'),
-          semanticsLabel: '第 $rank 名',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 14,
-            height: 1.15,
-            fontWeight: FontWeight.w800,
-            fontFeatures: [FontFeature.tabularFigures()],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (rank <= 3) ...[
+            const Icon(
+              Icons.emoji_events_rounded,
+              size: 16,
+              color: Colors.white,
+            ),
+            const SizedBox(width: 3),
+          ],
+          Text(
+            rank.toString().padLeft(2, '0'),
+            semanticsLabel: '第 $rank 名',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              height: 1.15,
+              fontWeight: FontWeight.w800,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }

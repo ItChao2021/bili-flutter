@@ -20,7 +20,7 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
   final _passwordFocus = FocusNode();
 
-  bool _agreed = true;
+  bool _agreed = false;
   String? _errorMessage;
 
   @override
@@ -34,12 +34,12 @@ class _LoginPageState extends State<LoginPage> {
   /// 校验协议与表单后发起登录请求，成功则返回上一页或进入首页。
   Future<void> _submit() async {
     if (context.read<AuthController>().isSubmitting) return;
-    if (!_agreed) {
-      setState(() => _errorMessage = '请先勾选同意《用户协议》与《隐私政策》');
-      return;
-    }
     setState(() => _errorMessage = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!_agreed) {
+      setState(() => _errorMessage = '请先阅读并勾选使用和隐私说明');
+      return;
+    }
 
     final auth = context.read<AuthController>();
     try {

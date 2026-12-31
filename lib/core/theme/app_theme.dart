@@ -205,6 +205,9 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: color, width: width),
         );
+    final focus = scheme.brightness == Brightness.light
+        ? const Color(0xFF5267CD)
+        : const Color(0xFFA6B7FF);
     return InputDecorationTheme(
       filled: true,
       fillColor: fill,
@@ -212,12 +215,11 @@ abstract final class AppTheme {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: outline(scheme.outline),
       enabledBorder: outline(scheme.outline),
-      focusedBorder: outline(scheme.primary, 1.6),
+      focusedBorder: outline(focus, 1.6),
       errorBorder: outline(scheme.error),
       focusedErrorBorder: outline(scheme.error, 1.6),
       prefixIconColor: MaterialStateColor.resolveWith(
-        (states) =>
-            states.contains(MaterialState.focused) ? scheme.primary : muted,
+        (states) => states.contains(MaterialState.focused) ? focus : muted,
       ),
       suffixIconColor: muted,
     );

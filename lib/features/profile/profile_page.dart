@@ -57,11 +57,13 @@ class _ProfilePageState extends State<ProfilePage> {
         content: const Text('退出后仍可浏览视频，再次登录即可查看收藏。'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('确认退出')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('确认退出'),
+          ),
         ],
       ),
     );
@@ -100,16 +102,20 @@ class _ProfilePageState extends State<ProfilePage> {
                   MediaQuery.sizeOf(context).width >= 600 ? 24 : 16,
                 ),
                 children: [
-                  Row(children: [
-                    const Expanded(
+                  Row(
+                    children: [
+                      const Expanded(
                         child:
-                            SectionHeading('个人中心', icon: Icons.person_rounded)),
-                    if (auth.isLoggedIn)
-                      IconButton(
+                            SectionHeading('个人中心', icon: Icons.person_rounded),
+                      ),
+                      if (auth.isLoggedIn)
+                        IconButton(
                           tooltip: '刷新个人中心',
                           icon: const Icon(Icons.refresh_rounded),
-                          onPressed: _refresh),
-                  ]),
+                          onPressed: _refresh,
+                        ),
+                    ],
+                  ),
                   const SizedBox(height: 18),
                   Material(
                     color: surface,
@@ -204,10 +210,11 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                   const SizedBox(height: 16),
                   Material(
-                      color: surface,
-                      borderRadius: BorderRadius.circular(16),
-                      clipBehavior: Clip.antiAlias,
-                      child: const _FavoritePreview()),
+                    color: surface,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: const _FavoritePreview(),
+                  ),
                   const SizedBox(height: 16),
                   Material(
                     color: surface,
@@ -333,54 +340,70 @@ class _FavoritePreview extends StatelessWidget {
     final favorites = context.watch<FavoriteController>();
     final available =
         loggedIn && !favorites.needLogin && favorites.videos.isNotEmpty;
-    return Column(children: [
-      ListTile(
-        leading: Icon(Icons.star_rounded, color: context.accent),
-        title:
-            const Text('我的收藏', style: TextStyle(fontWeight: FontWeight.w600)),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () => context.go('/favorite'),
-      ),
-      if (available)
-        LayoutBuilder(builder: (context, box) {
-          final columns = box.maxWidth > 520 ? 3 : 2;
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (final video in favorites.videos.take(columns)) ...[
-                if (video != favorites.videos.first) const SizedBox(width: 12),
-                SizedBox(
-                    width: (box.maxWidth - 32 - (columns - 1) * 12) / columns,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () =>
-                          context.push('/video/${video.vid}', extra: video),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AspectRatio(
+    return Column(
+      children: [
+        ListTile(
+          leading: Icon(Icons.star_rounded, color: context.accent),
+          title:
+              const Text('我的收藏', style: TextStyle(fontWeight: FontWeight.w600)),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => context.go('/favorite'),
+        ),
+        if (available)
+          LayoutBuilder(
+            builder: (context, box) {
+              final columns = box.maxWidth > 520 ? 3 : 2;
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final video in favorites.videos.take(columns)) ...[
+                      if (video != favorites.videos.first)
+                        const SizedBox(width: 12),
+                      SizedBox(
+                        width:
+                            (box.maxWidth - 32 - (columns - 1) * 12) / columns,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () =>
+                              context.push('/video/${video.vid}', extra: video),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AspectRatio(
                                 aspectRatio: 16 / 9,
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(10),
                                   child: AppNetworkImage(
-                                      url: video.cover,
-                                      seed: video.vid,
-                                      showPlayOverlay: false),
-                                )),
-                            const SizedBox(height: 8),
-                            Text(video.title,
+                                    url: video.cover,
+                                    seed: video.vid,
+                                    showPlayOverlay: false,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                video.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    fontSize: 13,
-                                    height: 1.45,
-                                    fontWeight: FontWeight.w600)),
-                          ]),
-                    )),
-              ],
-            ]),
-          );
-        }),
-    ]);
+                                  fontSize: 13,
+                                  height: 1.45,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+      ],
+    );
   }
 }

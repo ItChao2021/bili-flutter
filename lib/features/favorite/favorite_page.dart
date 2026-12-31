@@ -60,9 +60,10 @@ class _FavoritePageState extends State<FavoritePage> {
       await context.read<FavoriteController>().restoreFavorite(vid);
       if (mounted) unawaited(context.read<ProfileController>().refresh());
     } on ApiException catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -73,13 +74,16 @@ class _FavoritePageState extends State<FavoritePage> {
       unawaited(context.read<ProfileController>().refresh());
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: const Text('已取消收藏'),
-          action: SnackBarAction(
+        ..showSnackBar(
+          SnackBar(
+            content: const Text('已取消收藏'),
+            action: SnackBarAction(
               label: '撤销',
               textColor: AppColors.primaryLight,
-              onPressed: () => _undoRemove(vid)),
-        ));
+              onPressed: () => _undoRemove(vid),
+            ),
+          ),
+        );
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)

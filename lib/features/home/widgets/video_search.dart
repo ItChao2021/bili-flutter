@@ -64,64 +64,83 @@ class _VideoSearchState extends State<_VideoSearch> {
       child: SizedBox(
         width: 620,
         height: 570,
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 16, 6, 10),
-            child: Row(children: [
-              Expanded(
-                  child: TextField(
-                controller: _input,
-                autofocus: true,
-                textInputAction: TextInputAction.search,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) {
-                  if (videos.length == 1) Navigator.pop(context, videos.first);
-                },
-                decoration: InputDecoration(
-                  hintText: '标题、作者或分区',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _input.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: '清空搜索',
-                          onPressed: () => setState(_input.clear),
-                          icon: const Icon(Icons.cancel_rounded, size: 18),
-                        ),
-                ),
-              )),
-              IconButton(
-                  tooltip: '关闭搜索',
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.pop(context)),
-            ]),
-          ),
-          Expanded(
-            child: ListView(
-              key: ValueKey(query),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 16),
-                  child: Text('已加载的频道内容 · ${videos.length} 个视频',
-                      style: TextStyle(color: context.mutedText, fontSize: 13)),
-                ),
-                if (videos.isEmpty)
-                  const Padding(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 16, 6, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _input,
+                      autofocus: true,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) {
+                        if (videos.length == 1) {
+                          Navigator.pop(context, videos.first);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        hintText: '标题、作者或分区',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: _input.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: '清空搜索',
+                                onPressed: () => setState(_input.clear),
+                                icon:
+                                    const Icon(Icons.cancel_rounded, size: 18),
+                              ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '关闭搜索',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                key: ValueKey(query),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: videos.isEmpty ? 2 : videos.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 16),
+                      child: Text(
+                        '已加载的频道内容 · ${videos.length} 个视频',
+                        style:
+                            TextStyle(color: context.mutedText, fontSize: 13),
+                      ),
+                    );
+                  }
+                  if (videos.isEmpty) {
+                    return const Padding(
                       padding: EdgeInsets.symmetric(vertical: 30),
                       child:
-                          Text('没有匹配的视频，试试其他关键词', textAlign: TextAlign.center)),
-                for (final video in videos)
-                  Padding(
+                          Text('没有匹配的视频，试试其他关键词', textAlign: TextAlign.center),
+                    );
+                  }
+                  final video = videos[index - 1];
+                  return Padding(
                     padding: const EdgeInsets.only(bottom: 18),
                     child: VideoListCard(
-                        video: video,
-                        onTap: () => Navigator.pop(context, video)),
-                  ),
-              ],
+                      video: video,
+                      onTap: () => Navigator.pop(context, video),
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
