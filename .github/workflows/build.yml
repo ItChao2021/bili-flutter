@@ -23,10 +23,7 @@ on:
           - 'false'
 
 permissions:
-  contents: write
-
-env:
-  FLUTTER_VERSION: '3.19.6'
+  contents: read
 
 jobs:
   verify:
@@ -39,7 +36,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version: '3.19.6'
           channel: stable
           cache: true
 
@@ -73,7 +70,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version: '3.19.6'
           channel: stable
           cache: true
 
@@ -101,10 +98,18 @@ jobs:
 
       - name: Build Android Release APK
         env:
-          COURSE_FLAG: ${{ secrets.COURSE_FLAG || 'fa' }}
-          AUTH_TOKEN: ${{ secrets.AUTH_TOKEN || '' }}
-          ENABLE_MOCK_FALLBACK: ${{ github.event.inputs.enable_mock_fallback || (secrets.AUTH_TOKEN != '' && 'false' || 'true') }}
+          COURSE_FLAG: ${{ secrets.COURSE_FLAG }}
+          AUTH_TOKEN: ${{ secrets.AUTH_TOKEN }}
+          INPUT_MOCK_FALLBACK: ${{ inputs.enable_mock_fallback }}
         run: |
+          COURSE_FLAG="${COURSE_FLAG:-fa}"
+          if [ -n "$INPUT_MOCK_FALLBACK" ]; then
+            ENABLE_MOCK_FALLBACK="$INPUT_MOCK_FALLBACK"
+          elif [ -n "$AUTH_TOKEN" ]; then
+            ENABLE_MOCK_FALLBACK="false"
+          else
+            ENABLE_MOCK_FALLBACK="true"
+          fi
           flutter build apk --release \
             --dart-define=COURSE_FLAG="$COURSE_FLAG" \
             --dart-define=AUTH_TOKEN="$AUTH_TOKEN" \
@@ -129,7 +134,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version: '3.19.6'
           channel: stable
           cache: true
 
@@ -139,14 +144,23 @@ jobs:
       - name: Build Windows Release
         shell: pwsh
         env:
-          COURSE_FLAG: ${{ secrets.COURSE_FLAG || 'fa' }}
-          AUTH_TOKEN: ${{ secrets.AUTH_TOKEN || '' }}
-          ENABLE_MOCK_FALLBACK: ${{ github.event.inputs.enable_mock_fallback || (secrets.AUTH_TOKEN != '' && 'false' || 'true') }}
+          COURSE_FLAG: ${{ secrets.COURSE_FLAG }}
+          AUTH_TOKEN: ${{ secrets.AUTH_TOKEN }}
+          INPUT_MOCK_FALLBACK: ${{ inputs.enable_mock_fallback }}
         run: |
+          $courseFlag = if ([string]::IsNullOrEmpty($env:COURSE_FLAG)) { "fa" } else { $env:COURSE_FLAG }
+          $authToken = if ($null -eq $env:AUTH_TOKEN) { "" } else { $env:AUTH_TOKEN }
+          if (-not [string]::IsNullOrEmpty($env:INPUT_MOCK_FALLBACK)) {
+            $enableMock = $env:INPUT_MOCK_FALLBACK
+          } elseif (-not [string]::IsNullOrEmpty($authToken)) {
+            $enableMock = "false"
+          } else {
+            $enableMock = "true"
+          }
           flutter build windows --release `
-            --dart-define=COURSE_FLAG="$env:COURSE_FLAG" `
-            --dart-define=AUTH_TOKEN="$env:AUTH_TOKEN" `
-            --dart-define=ENABLE_MOCK_FALLBACK="$env:ENABLE_MOCK_FALLBACK"
+            --dart-define=COURSE_FLAG="$courseFlag" `
+            --dart-define=AUTH_TOKEN="$authToken" `
+            --dart-define=ENABLE_MOCK_FALLBACK="$enableMock"
 
       - name: Package Windows Release ZIP
         shell: pwsh
@@ -162,6 +176,8 @@ jobs:
 
   release:
     name: Publish GitHub Release
+    permissions:
+      contents: write
     needs:
       - build-android
       - build-windows
