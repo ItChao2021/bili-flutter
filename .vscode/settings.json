@@ -1,0 +1,11 @@
+{
+  "dart.flutterAdditionalArgs": [
+    "--no-version-check"
+  ],
+  "[dart]": {
+    "editor.formatOnSave": true,
+    "editor.selectionHighlight": false,
+    "editor.tabCompletion": "onlySnippets",
+    "editor.wordBasedSuggestions": "off"
+  }
+}

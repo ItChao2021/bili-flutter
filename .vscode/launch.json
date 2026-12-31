@@ -1,0 +1,46 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Bili-Flutter (Debug · 当前选中设备)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "toolArgs": [
+        "--no-version-check"
+      ]
+    },
+    {
+      "name": "Bili-Flutter (Chrome 预览)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "toolArgs": [
+        "--no-version-check"
+      ]
+    },
+    {
+      "name": "Bili-Flutter (macOS 桌面)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "deviceId": "macos",
+      "toolArgs": [
+        "--no-version-check"
+      ]
+    },
+    {
+      "name": "Bili-Flutter (真实接口联调)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "toolArgs": [
+        "--no-version-check",
+        "--dart-define=COURSE_FLAG=fa",
+        "--dart-define=AUTH_TOKEN=请替换为你的auth_token",
+        "--dart-define=ENABLE_MOCK_FALLBACK=false"
+      ]
+    }
+  ]
+}
