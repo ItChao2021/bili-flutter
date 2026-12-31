@@ -183,7 +183,8 @@ jobs:
     name: Build macOS DMG
     needs: verify
     if: github.event_name != 'pull_request'
-    runs-on: macos-15
+    # Use the Intel pool and check the Release binary for both Mac architectures.
+    runs-on: macos-15-intel
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -220,7 +221,11 @@ jobs:
             --dart-define=ENABLE_MOCK_FALLBACK="$ENABLE_MOCK_FALLBACK"
 
       - name: Package and verify macOS DMG
-        run: bash scripts/package-macos.sh
+        run: |
+          binary="build/macos/Build/Products/Release/bili_flutter.app/Contents/MacOS/bili_flutter"
+          lipo -archs "$binary"
+          lipo -verify_arch x86_64 arm64 "$binary"
+          bash scripts/package-macos.sh
 
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
