@@ -223,8 +223,14 @@ jobs:
       - name: Package and verify macOS DMG
         run: |
           binary="build/macos/Build/Products/Release/bili_flutter.app/Contents/MacOS/bili_flutter"
-          lipo -archs "$binary"
-          lipo -verify_arch x86_64 arm64 "$binary"
+          archs=$(lipo -archs "$binary")
+          echo "Architectures: $archs"
+          for arch in x86_64 arm64; do
+            if [[ " $archs " != *" $arch "* ]]; then
+              echo "::error::Missing macOS architecture $arch"
+              exit 1
+            fi
+          done
           bash scripts/package-macos.sh
 
       - name: Upload macOS DMG artifact
